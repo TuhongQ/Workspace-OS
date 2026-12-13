@@ -23,4 +23,4 @@
 
 请勿提交个人工作区、NAS 数据、凭据、签名私钥、运行时配置或个人日志。示例 NAS 地址需按自己的部署修改。
 
-[跨平台约定](docs/architecture/platforms.md) · [发布规范](docs/releases/README.md) · [迁移记录](docs/releases/2026-10-10.md) · [分布式中心索引同步 (LAN NAS Hub)](docs/hub-federation.md)
+[跨平台约定](docs/architecture/platforms.md) · [发布规范](docs/releases/README.md) · [迁移记录](docs/releases/2026-10-10.md) · [分布式中心索引同步 (LAN NAS Hub)](docs/hub-federation.md) · [各平台 App 升级说明](docs/releases/platform-upgrade-guide.md)

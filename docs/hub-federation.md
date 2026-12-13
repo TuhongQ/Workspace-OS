@@ -62,3 +62,7 @@ python macos/scripts/python/workspace_cli.py hub-members
 | `/api/workspace/push-index` | `POST` | 接收 gzip/plain JSON 索引载荷（含 `member_id`、`device_name`、`platform`、`workspace_root`、`directories`、`files`、`categories_summary`） |
 | `/api/workspace/members` | `GET` | 返回已注册分布式设备列表与统计 |
 | `/api/workspace/search` | `GET` | 支持 `q`、`member_id`、`category`、`limit` 跨设备定位文件 |
+
+---
+
+相关文档：[各平台 App 升级说明](releases/platform-upgrade-guide.md)
