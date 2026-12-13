@@ -27,6 +27,15 @@ from distribution import build_distribution, verify_distribution
 from evidence_chain import append_evidence_record, verify_evidence_chain
 from health import save_health, workspace_health
 from graph_builder import build_workspace_graph, save_workspace_graph
+from hub_sync import (
+    default_hub_config_path,
+    list_hub_members,
+    load_hub_config,
+    mask_hub_config,
+    push_index_to_hub,
+    query_hub_locate,
+    save_hub_config,
+)
 from index_builder import build_index, save_index
 from location_snapshot import build_location_snapshot, save_location_snapshot
 from maintenance_audit import audit_maintenance_tasks, save_maintenance_audit
@@ -303,6 +312,40 @@ def parser() -> argparse.ArgumentParser:
     restore_drill.add_argument("--max-file-mb", type=int, default=16)
     restore_drill.add_argument("--max-total-mb", type=int, default=128)
     restore_drill.add_argument("--output")
+    hub_cfg = sub.add_parser("hub-config", help="查看或保存 LAN NAS Hub 分布式工作区中心配置")
+    hub_cfg.add_argument("--hub-url", help="中心地址，例如 http://192.168.1.98:8765")
+    hub_cfg.add_argument("--device-name", help="当前设备名称")
+    hub_cfg.add_argument("--member-id", help="可选：自定义成员 ID")
+    hub_cfg.add_argument("--workspace", help="默认 Workspace 根目录")
+    hub_cfg.add_argument("--token", help="可选：中心 Bearer Token")
+    hub_cfg.add_argument("--clear-token", action="store_true", help="清除已保存的 Token")
+    hub_cfg.add_argument("--config", help="可选：自定义配置文件路径")
+    hub_push = sub.add_parser("hub-push", help="扫描本地 Workspace 并将目录/文件索引推送到 LAN NAS Hub")
+    hub_push.add_argument("--workspace", default="", help="Workspace 根目录（留空则读取 hub-config 默认路径）")
+    hub_push.add_argument("--hub-url", default="", help="中心地址（留空则读取 hub-config 或 LAN_NAS_HUB_URL）")
+    hub_push.add_argument("--token", default="", help="可选：Bearer Token")
+    hub_push.add_argument("--device-name", default="", help="设备显示名称")
+    hub_push.add_argument("--member-id", default="", help="成员唯一 ID")
+    hub_push.add_argument("--include-hash", action="store_true", help="计算每个文件的 SHA-256 哈希")
+    hub_push.add_argument("--include-indexes", action="store_true", help="包含 08_Indexes 与 09_System 内部文件")
+    hub_push.add_argument("--dry-run", action="store_true", help="仅本地扫描并预览体积，不上传")
+    hub_push.add_argument("--save-local", help="可选：同时保存一份索引 JSON 到本地文件")
+    hub_push.add_argument("--timeout", type=int, default=30)
+    hub_push.add_argument("--config", help="可选：自定义配置文件路径")
+    hub_locate = sub.add_parser("hub-locate", help="从 LAN NAS Hub 查询文件/项目分布在哪些设备上")
+    hub_locate.add_argument("query", nargs="?", default="", help="文件名或路径关键词")
+    hub_locate.add_argument("--hub-url", default="")
+    hub_locate.add_argument("--token", default="")
+    hub_locate.add_argument("--member-id", default="")
+    hub_locate.add_argument("--category", default="")
+    hub_locate.add_argument("--limit", type=int, default=50)
+    hub_locate.add_argument("--timeout", type=int, default=15)
+    hub_locate.add_argument("--config", help="可选：自定义配置文件路径")
+    hub_members = sub.add_parser("hub-members", help="列出已在 LAN NAS Hub 注册的所有分布式 Workspace 设备")
+    hub_members.add_argument("--hub-url", default="")
+    hub_members.add_argument("--token", default="")
+    hub_members.add_argument("--timeout", type=int, default=15)
+    hub_members.add_argument("--config", help="可选：自定义配置文件路径")
     return p
 
 
@@ -659,8 +702,60 @@ def main(argv: list[str] | None = None) -> int:
                 max_total_mb=args.max_total_mb,
                 output=args.output,
             )
+        elif args.command == "hub-config":
+            has_updates = any(
+                val is not None
+                for val in (args.hub_url, args.device_name, args.member_id, args.workspace, args.token)
+            ) or bool(args.clear_token)
+            if has_updates:
+                result = save_hub_config(
+                    hub_url=args.hub_url,
+                    device_name=args.device_name,
+                    member_id=args.member_id,
+                    workspace_path=args.workspace,
+                    token=args.token,
+                    clear_token=args.clear_token,
+                    config_path=args.config,
+                )
+            else:
+                cfg_path = Path(args.config).expanduser() if args.config else default_hub_config_path()
+                result = mask_hub_config(load_hub_config(cfg_path), cfg_path)
+        elif args.command == "hub-push":
+            result = push_index_to_hub(
+                args.workspace,
+                args.hub_url,
+                token=args.token,
+                device_name=args.device_name,
+                member_id=args.member_id,
+                include_hash=args.include_hash,
+                include_indexes=args.include_indexes,
+                timeout=args.timeout,
+                dry_run=args.dry_run,
+                save_local_path=args.save_local,
+                config_path=args.config,
+            )
+        elif args.command == "hub-locate":
+            result = query_hub_locate(
+                args.query,
+                hub_url=args.hub_url,
+                token=args.token,
+                member_id=args.member_id,
+                category=args.category,
+                limit=args.limit,
+                timeout=args.timeout,
+                config_path=args.config,
+            )
+        elif args.command == "hub-members":
+            result = list_hub_members(
+                hub_url=args.hub_url,
+                token=args.token,
+                timeout=args.timeout,
+                config_path=args.config,
+            )
         else: raise ValueError("未知命令")
         _print(result)
+        if args.command in {"hub-push", "hub-locate", "hub-members"} and result.get("status") == "error":
+            return 2
         if args.command == "restore-drill" and result.get("result") != "passed":
             return 2
         if args.command == "device-apply" and result.get("status") in {"blocked", "failed"}:
