@@ -31,8 +31,9 @@ public partial class MainWindow : Window {
  CoreWebView2Environment? webEnv;
  Process? server;
  string? origin, hubOrigin;
- bool busy, checkingClose, allowClose;
+ bool busy, checkingClose, allowClose, sidebarPinned, sidebarExpanded;
  readonly System.Windows.Threading.DispatcherTimer heartbeat = new() { Interval = TimeSpan.FromSeconds(5) };
+ readonly System.Windows.Threading.DispatcherTimer sidebarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
 
  static SolidColorBrush Brush(string hex) {
   var b = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
@@ -78,6 +79,37 @@ public partial class MainWindow : Window {
  }
 
  void BuildShell() {
+  // Sidebar Auto-Hide & Pin Setup
+  PinSidebarButton.Template = FlatTemplate(new CornerRadius(6), "#1A2030");
+  ToggleSidebarButton.Template = FlatTemplate(new CornerRadius(7), "#1F2536");
+  SidebarRoot.MouseEnter += (_, _) => {
+   sidebarHideTimer.Stop();
+   if (!sidebarExpanded) SetSidebarExpanded(true);
+  };
+  SidebarRoot.MouseLeave += (_, _) => {
+   if (!sidebarPinned) sidebarHideTimer.Start();
+  };
+  sidebarHideTimer.Tick += (_, _) => {
+   sidebarHideTimer.Stop();
+   if (!sidebarPinned && !SidebarRoot.IsMouseOver) SetSidebarExpanded(false);
+  };
+  ToggleSidebarButton.Click += (_, _) => {
+   sidebarHideTimer.Stop();
+   if (sidebarPinned) {
+    sidebarPinned = false;
+    SaveSidebarPinnedSetting();
+    SetSidebarExpanded(false);
+   } else {
+    SetSidebarExpanded(!sidebarExpanded);
+   }
+  };
+  PinSidebarButton.Click += (_, _) => {
+   sidebarHideTimer.Stop();
+   sidebarPinned = !sidebarPinned;
+   SaveSidebarPinnedSetting();
+   SetSidebarExpanded(sidebarPinned);
+  };
+
   // Left Rail Tabs
   void AddNav(string key, string label, string iconGlyph, Action onClick) {
    var row = new DockPanel { LastChildFill = true };
@@ -99,7 +131,10 @@ public partial class MainWindow : Window {
     BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand
    };
    btn.Template = FlatTemplate(new CornerRadius(8), "#161B26");
-   btn.Click += (_, _) => onClick();
+   btn.Click += (_, _) => {
+    onClick();
+    if (!sidebarPinned) SetSidebarExpanded(false);
+   };
    NavStack.Children.Add(btn);
    navButtons[key] = (btn, indicator);
   }
@@ -184,8 +219,10 @@ public partial class MainWindow : Window {
     var o = JsonNode.Parse(File.ReadAllText(settings));
     workspace.Text = (string?)o?["workspace_path"] ?? workspace.Text;
     nas.Text = (string?)o?["nas_path"] ?? "";
+    sidebarPinned = (bool?)o?["sidebar_pinned"] ?? false;
    }
   } catch (Exception ex) { Log(ex.Message); }
+  SetSidebarExpanded(sidebarPinned);
 
   FieldLabel(connBody, "电脑工作区");
   var pathRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -334,6 +371,26 @@ public partial class MainWindow : Window {
   controls.Children.Add(logCard);
 
   ShowView(panel, "control", "控制中心", "工作区连接、2026 目录维护与联邦索引同步");
+ }
+
+ void SetSidebarExpanded(bool expanded) {
+  sidebarExpanded = expanded || sidebarPinned;
+  SidebarCol.Width = new GridLength(sidebarExpanded ? 224 : 6);
+  SidebarPanel.Visibility = sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
+  SidebarEdge.Visibility = sidebarExpanded ? Visibility.Collapsed : Visibility.Visible;
+  PinSidebarButton.Foreground = sidebarPinned ? Brush("#22D3EE") : Brush("#6B7486");
+  PinSidebarButton.ToolTip = sidebarPinned ? "已固定左侧导航栏（点击取消固定并自动隐藏）" : "自动隐藏中（点击固定左侧导航栏）";
+  ToggleSidebarButton.ToolTip = sidebarExpanded ? "收起左侧导航栏" : "展开左侧导航栏";
+ }
+
+ void SaveSidebarPinnedSetting() {
+  try {
+   var o = File.Exists(settings) ? JsonNode.Parse(File.ReadAllText(settings)) as JsonObject : new JsonObject();
+   o ??= new();
+   o["sidebar_pinned"] = sidebarPinned;
+   Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+   File.WriteAllText(settings, o.ToJsonString());
+  } catch (Exception ex) { Log(ex.Message); }
  }
 
  static ControlTemplate FlatTemplate(CornerRadius radius, string hoverHex) {
