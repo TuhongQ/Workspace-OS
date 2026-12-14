@@ -223,23 +223,23 @@ $searchButton.BorderColor = [System.Drawing.Color]::FromArgb(0, 122, 255)
 $searchButton.Padding = New-Object System.Windows.Forms.Padding(16, 0, 10, 0)
 $searchButton.Add_Click({
     if ([string]::IsNullOrWhiteSpace($query.Text) -or $query.Text -eq '输入要搜索的关键词') { Add-Log '请先输入搜索关键词'; return }
-    Run-Action "搜索：$($query.Text)" (WorkspaceArgs @('search',$query.Text,'--database',(Join-Path $pathBox.Text '08_Indexes\workspace-search.db'),'--limit','50')) $null
+    Run-Action "搜索：$($query.Text)" (WorkspaceArgs @('search',$query.Text,'--database',(Join-Path $pathBox.Text '09_System\RuntimeLogs\WorkspaceOS\Indexes\Search\workspace-search.db'),'--limit','50')) $null
 })
 $form.Controls.Add($searchButton)
 
-Add-ActionButton '更新搜索索引' 28 306 { Run-Action '维护搜索索引' (WorkspaceArgs @('search-maintain','--database',(Join-Path $pathBox.Text '08_Indexes\workspace-search.db'),'--content','--output',(Join-Path $pathBox.Text '08_Indexes\search-maintain.json'))) $null }
-Add-ActionButton '快照预览' 324 306 { Run-Action '创建快照（预览）' (WorkspaceArgs @('snapshot','--destination',(Join-Path $pathBox.Text '06_Release\Snapshots'))) $null }
-Add-ActionButton '创建快照' 620 306 { Run-Action '执行快照' (WorkspaceArgs @('snapshot','--destination',(Join-Path $pathBox.Text '06_Release\Snapshots'),'--apply')) $null }
+Add-ActionButton '更新搜索索引' 28 306 { Run-Action '维护搜索索引' (WorkspaceArgs @('search-maintain','--database',(Join-Path $pathBox.Text '09_System\RuntimeLogs\WorkspaceOS\Indexes\Search\workspace-search.db'),'--content','--output',(Join-Path $pathBox.Text '09_System\RuntimeLogs\WorkspaceOS\Indexes\Search\search-maintain.json'))) $null }
+Add-ActionButton '快照预览' 324 306 { Run-Action '创建快照（预览）' (WorkspaceArgs @('snapshot','--destination',(Join-Path $pathBox.Text '09_System\Backups\WorkspaceOS\Snapshots'))) $null }
+Add-ActionButton '创建快照' 620 306 { Run-Action '执行快照' (WorkspaceArgs @('snapshot','--destination',(Join-Path $pathBox.Text '09_System\Backups\WorkspaceOS\Snapshots'),'--apply')) $null }
 
 Add-Section '维护与恢复' 28 386 885 20
 Add-ActionButton '系统健康检查' 28 412 { Run-Action '健康检查' (WorkspaceArgs @('doctor')) $null }
 Add-ActionButton '安全检查' 324 412 { Run-Action '安全审计' (WorkspaceArgs @('security-audit')) $null }
 Add-ActionButton '查看提醒与告警' 620 412 { Run-Action '查看告警' (WorkspaceArgs @('alerts')) $null }
-Add-ActionButton '查看恢复状态' 28 482 { Run-Action '恢复准备度' (WorkspaceArgs @('recovery-readiness','--snapshots',(Join-Path $pathBox.Text '06_Release\Snapshots'),'--output',(Join-Path $pathBox.Text '08_Indexes\recovery-readiness.json'))) $null }
+Add-ActionButton '查看恢复状态' 28 482 { Run-Action '恢复准备度' (WorkspaceArgs @('recovery-readiness','--snapshots',(Join-Path $pathBox.Text '09_System\Backups\WorkspaceOS\Snapshots'),'--output',(Join-Path $pathBox.Text '09_System\RuntimeLogs\WorkspaceOS\Indexes\Recovery\recovery-readiness.json'))) $null }
 Add-ActionButton '恢复到新文件夹' 324 482 {
     $sd = New-Object System.Windows.Forms.FolderBrowserDialog
     $sd.Description = '选择要恢复的快照目录'
-    $sd.SelectedPath = Join-Path $pathBox.Text '06_Release\Snapshots'
+    $sd.SelectedPath = Join-Path $pathBox.Text '09_System\Backups\WorkspaceOS\Snapshots'
     if ($sd.ShowDialog() -ne 'OK') { return }
     $dd = New-Object System.Windows.Forms.FolderBrowserDialog
     $dd.Description = '选择恢复目标目录（建议使用临时目录）'

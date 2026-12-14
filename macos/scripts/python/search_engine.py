@@ -24,7 +24,7 @@ SKIP_NAMES = {
     ".ds_store", "thumbs.db",
 }
 SENSITIVE_NAMES = {"private", "accounts", "certificates", "secrets"}
-DERIVED_PREFIXES = {"08_indexes"}
+DERIVED_PREFIXES = {"09_system/runtimelogs", "09_system/systemlog"}
 SCHEMA_VERSION = "1.1"
 FTS_SCHEMA_VERSION = "2"
 

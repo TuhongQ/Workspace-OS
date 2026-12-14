@@ -57,6 +57,7 @@ from security_audit import audit_security, save_security_audit
 from security_posture import build_security_posture, save_security_posture
 from version_detector import scan_latest
 from workspace_core import init_workspace, new_project, scan_inbox
+from workspace_paths import paths_for
 
 
 def _print(value: object) -> None:
@@ -65,7 +66,7 @@ def _print(value: object) -> None:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="workspace-os", description="Workspace OS 2.0：跨平台数字资产工作区管理")
-    p.add_argument("--version", action="version", version="Workspace OS 2.0.0")
+    p.add_argument("--version", action="version", version="Workspace OS 2.2.1")
     sub = p.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="初始化标准 Workspace（默认实际创建；--dry-run 仅预览）")
     init.add_argument("--path", default="Workspace"); init.add_argument("--dry-run", action="store_true")
@@ -92,7 +93,7 @@ def parser() -> argparse.ArgumentParser:
     manifest.add_argument("path"); manifest.add_argument("--release-version", default="unknown")
     locations = sub.add_parser("locations", help="生成电脑/NAS 文件位置网页快照")
     locations.add_argument("--computer", default="D:\\Workspace"); locations.add_argument("--nas", default="W:\\")
-    locations.add_argument("--output", default="D:\\Workspace\\08_Indexes\\file-locations.html")
+    locations.add_argument("--output", default="D:\\Workspace\\09_System\\RuntimeLogs\\WorkspaceOS\\Indexes\\file-locations.html")
     locations.add_argument("--hash-max-mb", type=int, default=256)
     locations.add_argument("--refresh-nas", action="store_true", help="强制实时遍历 NAS；默认复用上次 NAS 元数据以避免 SMB 阻塞")
     locations.add_argument("--nas-cache", help="从指定的本地 JSON 恢复 NAS 元数据缓存")
@@ -351,6 +352,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    paths = paths_for(getattr(args, "workspace", "D:/Workspace"))
     try:
         if args.command == "init": result = init_workspace(args.path, args.dry_run)
         elif args.command == "new": result = new_project(args.type, args.name, args.workspace, args.dry_run, space=args.space)
@@ -358,11 +360,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "latest": result = scan_latest(args.path)
         elif args.command == "audit":
             result = audit_workspace(args.workspace, check_duplicates=not args.skip_duplicates)
-            out = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Audit"
-            paths = write_audit(result, out); result["reports"] = [str(x) for x in paths]
+            out = Path(args.output) if args.output else paths.indexes / "Audit"
+            reports = write_audit(result, out); result["reports"] = [str(x) for x in reports]
         elif args.command == "index":
             result = build_index(args.workspace, args.hash)
-            out = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "workspace-index.json"
+            out = Path(args.output) if args.output else paths.indexes / "workspace-index.json"
             save_index(result, out); result = {"output": str(out), "file_count": result["file_count"]}
         elif args.command == "duplicates":
             result = find_duplicates(args.path)
@@ -507,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
                 outputs = save_health(result, args.output)
                 result["outputs"] = [str(path) for path in outputs]
         elif args.command == "search-build":
-            database = Path(args.database) if args.database else Path(args.workspace) / "08_Indexes" / "Search" / "workspace-search.db"
+            database = Path(args.database) if args.database else paths.indexes / "Search" / "workspace-search.db"
             result = build_search_database(args.workspace, database, args.content, args.max_content_kb)
         elif args.command == "search":
             result = search_database(
@@ -525,8 +527,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "search-check":
             result = check_search_database(args.database)
         elif args.command == "search-maintain":
-            database = Path(args.database) if args.database else Path(args.workspace) / "08_Indexes" / "Search" / "workspace-search.db"
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Search" / "search-status.json"
+            database = Path(args.database) if args.database else paths.indexes / "Search" / "workspace-search.db"
+            output = Path(args.output) if args.output else paths.indexes / "Search" / "search-status.json"
             result = maintain_search_database(
                 args.workspace,
                 database,
@@ -536,12 +538,12 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "graph-build":
             graph_data = build_workspace_graph(args.workspace)
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Graph" / "workspace-graph.json"
+            output = Path(args.output) if args.output else paths.indexes / "Graph" / "workspace-graph.json"
             save_workspace_graph(graph_data, output)
             result = {"output": str(output), **graph_data["summary"]}
         elif args.command == "alerts":
             alert_data = build_alert_center(args.workspace)
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Alerts" / "control-plane.json"
+            output = Path(args.output) if args.output else paths.indexes / "Alerts" / "control-plane.json"
             outputs = save_alert_center(alert_data, output)
             result = {**alert_data, "outputs": [str(path) for path in outputs]}
         elif args.command == "recovery-readiness":
@@ -555,11 +557,11 @@ def main(argv: list[str] | None = None) -> int:
                 drill_report=args.drill_report,
                 recovery_kit_report=args.recovery_kit_report,
             )
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Recovery" / "recovery-readiness.json"
+            output = Path(args.output) if args.output else paths.indexes / "Recovery" / "recovery-readiness.json"
             outputs = save_recovery_readiness(readiness_data, output)
             result = {**readiness_data, "outputs": [str(path) for path in outputs]}
         elif args.command == "notifications":
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Alerts" / "notification-outbox.json"
+            output = Path(args.output) if args.output else paths.indexes / "Alerts" / "notification-outbox.json"
             notification_data, output_path = create_notification_outbox(
                 args.workspace,
                 output,
@@ -580,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
             output = (
                 Path(args.output)
                 if args.output
-                else Path(args.workspace) / "08_Indexes" / "Health" / "maintenance-audit.json"
+                else paths.indexes / "Health" / "maintenance-audit.json"
             )
             result = {
                 **maintenance_report,
@@ -637,8 +639,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "distribution-verify":
             result = verify_distribution(args.archive)
         elif args.command == "change-guard":
-            baseline = Path(args.baseline) if args.baseline else Path(args.workspace) / "08_Indexes" / "Security" / "change-baseline.json"
-            output = Path(args.output) if args.output else Path(args.workspace) / "08_Indexes" / "Security" / "change-guard.json"
+            baseline = Path(args.baseline) if args.baseline else paths.indexes / "Security" / "change-baseline.json"
+            output = Path(args.output) if args.output else paths.indexes / "Security" / "change-guard.json"
             guard_report, baseline_path, output_path = run_change_guard(
                 args.workspace,
                 baseline,
@@ -654,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
             output = (
                 Path(args.output)
                 if args.output
-                else Path(args.workspace) / "08_Indexes" / "Security" / "security-audit.json"
+                else paths.indexes / "Security" / "security-audit.json"
             )
             security_report = audit_security(
                 args.workspace,
@@ -671,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
             output = (
                 Path(args.output)
                 if args.output
-                else Path(args.workspace) / "08_Indexes" / "Security" / "security-posture.json"
+                else paths.indexes / "Security" / "security-posture.json"
             )
             posture_report = build_security_posture(args.workspace, args.probe)
             outputs = save_security_posture(posture_report, output)

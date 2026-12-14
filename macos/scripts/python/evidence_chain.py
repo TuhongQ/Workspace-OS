@@ -13,34 +13,35 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 GENESIS_HASH = "0" * 64
 DEFAULT_EVIDENCE_PATHS = (
-    "08_Indexes/Health/workspace-health.json",
-    "08_Indexes/Alerts/control-plane.json",
-    "08_Indexes/Recovery/recovery-readiness.json",
-    "08_Indexes/Recovery/snapshot-export.json",
-    "08_Indexes/Security/change-guard.json",
-    "08_Indexes/Security/security-audit.json",
-    "08_Indexes/Security/security-posture.json",
-    "08_Indexes/Security/acl-hardening.json",
-    "08_Indexes/Security/encryption-evidence.json",
-    "08_Indexes/Health/scheduled-tasks.json",
-    "08_Indexes/Health/maintenance-audit.json",
-    "08_Indexes/AutomationDrills/latest-maintenance-integrity-drill.json",
-    "08_Indexes/Operations/operations-history-status.json",
-    "08_Indexes/Operations/operational-slo.json",
-    "08_Indexes/OperationsDrills/latest-operations-history-drill.json",
-    "08_Indexes/Devices/local-device-manifest.json",
-    "08_Indexes/BackupVerification/latest-snapshot-verification.json",
-    "08_Indexes/Recovery/latest-recovery-kit.json",
-    "08_Indexes/Recovery/recovery-kit-retention.json",
-    "08_Indexes/Release/latest-distribution.json",
-    "08_Indexes/RecoveryDrills/latest-restore-drill.json",
-    "08_Indexes/Devices/device-apply-status.json",
-    "08_Indexes/Devices/device-bundle-import.json",
-    "08_Indexes/Search/search-status.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Health/workspace-health.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Alerts/control-plane.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Recovery/recovery-readiness.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Recovery/snapshot-export.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Security/change-guard.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Security/security-audit.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Security/security-posture.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Security/acl-hardening.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Security/encryption-evidence.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Health/scheduled-tasks.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Health/maintenance-audit.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/AutomationDrills/latest-maintenance-integrity-drill.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Operations/operations-history-status.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Operations/operational-slo.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/OperationsDrills/latest-operations-history-drill.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Devices/local-device-manifest.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/BackupVerification/latest-snapshot-verification.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Recovery/latest-recovery-kit.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Recovery/recovery-kit-retention.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Release/latest-distribution.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/RecoveryDrills/latest-restore-drill.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Devices/device-apply-status.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Devices/device-bundle-import.json",
+    "09_System/RuntimeLogs/WorkspaceOS/Indexes/Search/search-status.json",
 )
 
 
@@ -122,8 +123,13 @@ def _issue(code: str, message: str, **details: Any) -> dict[str, Any]:
 
 def evidence_paths(workspace: str | Path) -> tuple[Path, Path, Path]:
     root = Path(workspace).expanduser().resolve()
-    evidence = root / "08_Indexes" / "Evidence"
+    evidence = paths_for(root).indexes / "Evidence"
     return evidence / "records", evidence / "head.json", evidence / "status.json"
+
+
+def default_evidence_paths(workspace: str | Path) -> tuple[str, ...]:
+    root = Path(workspace).expanduser().resolve()
+    return DEFAULT_EVIDENCE_PATHS
 
 
 def verify_evidence_chain(
@@ -269,7 +275,7 @@ def append_evidence_record(
         sequence = int(head["latest_sequence"]) + 1
         previous_hash = str(head["latest_hash"])
 
-    selected = tuple(paths) if paths is not None else DEFAULT_EVIDENCE_PATHS
+    selected = tuple(paths) if paths is not None else default_evidence_paths(root)
     artifacts = [_artifact_metadata(root, item) for item in sorted({_normalise_relative(value) for value in selected})]
     payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,

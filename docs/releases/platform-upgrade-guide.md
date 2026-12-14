@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | **Python 共用内核 & CLI** | ✅ 已更新（`hub_sync.py` / `workspace_cli.py`） | commit `711194a` | - | 已支持 `hub-config`、`hub-push`、`hub-locate`、`hub-members` |
 | **Windows / macOS CLI 脚本** | ✅ 已更新 | `Sync-WorkspaceHubIndex.ps1` / `push-hub-index.sh` | - | 拉取最新源码即可直接运行 |
-| **Windows 桌面软件** | ⏳ 待更新 App & 安装包 | `2.2.0` | `windows-v2.2.1` | 需在 WPF 集成主机与控制中心补充中心接入 UI 与定时推送 |
-| **macOS 桌面 App** | ⏳ 待更新 App & 安装包 | `2.0.6` | `macos-v2.0.7` | 需在 Mac 控制中心补充中心配置/一键推送按钮并重新打包 |
+| **Windows 桌面软件** | ✅ 已更新 (`windows-v2.2.1`) | `2.2.1` | `windows-v2.2.1` | 已在 WPF 集成主机与控制中心接入分布式中心、定时推送、并行扫描与 Obsidian Atelier UI |
+| **macOS 桌面 App** | ✅ 源码已更新 (`macos-v2.0.7`，待本机打包) | `2.0.7` | `macos-v2.0.7` | 已补充 Hub 联邦设置/推送索引/打开中心及 Obsidian Atelier 界面；在 Mac 运行 `update-local-mac-app.sh` 即可本地编译更新 |
 | **Android 手机端** | ⏳ 待更新 APK | `0.5.4` | `android-v0.5.5` | 需新增中心 API 客户端，实现跨设备文件定位与合并目录查看 |
 | **iPad 端** | ⏳ 待更新 IPA | `1.0.0-preview.1` | `ipad-v1.0.1-preview.1` | 需在 SwiftUI 预览版新增中心网页入口或原生只读检索页 |
 

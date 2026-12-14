@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 SEVERITY_RANK = {"INFO": 0, "WARNING": 1, "ERROR": 2, "CRITICAL": 3}
 
@@ -32,7 +33,7 @@ def _age_hours(timestamp: str | None) -> float | None:
 
 def build_alert_center(workspace: str | Path) -> dict[str, Any]:
     root = Path(workspace).expanduser().resolve()
-    indexes = root / "08_Indexes"
+    indexes = paths_for(root).indexes
     alerts: list[dict[str, Any]] = []
 
     def add(severity: str, source: str, code: str, message: str, path: str | Path, **details: Any) -> None:

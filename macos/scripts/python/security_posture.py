@@ -7,6 +7,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 SEVERITY_RANK = {"INFO": 0, "WARNING": 1, "ERROR": 2, "CRITICAL": 3}
@@ -66,7 +67,7 @@ def evaluate_security_posture(
             "WARNING",
             "SECURITY_POSTURE_PROBE_MISSING",
             "安全态势探针缺失或不可读，ACL 与磁盘加密状态未经验证。",
-            "08_Indexes/Security/security-posture-probe.json",
+            str(paths_for(root).indexes.relative_to(root) / "Security" / "security-posture-probe.json"),
         )
         probe_status = "missing"
         paths: list[dict[str, Any]] = []
@@ -80,7 +81,7 @@ def evaluate_security_posture(
                 "WARNING",
                 "SECURITY_POSTURE_PROBE_INCOMPLETE",
                 "安全态势探针未完整完成，部分 ACL 或磁盘加密证据不可用。",
-                "08_Indexes/Security/security-posture-probe.json",
+                str(paths_for(root).indexes.relative_to(root) / "Security" / "security-posture-probe.json"),
                 probe_status=probe_status,
             )
 

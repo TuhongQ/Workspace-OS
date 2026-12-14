@@ -15,6 +15,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   --distpath "$WORK/dist" --workpath "$WORK/build" --specpath "$WORK/spec" \
   --paths "$ROOT/scripts/python" --hidden-import workspace_cli \
   --hidden-import dashboard_sync_server --hidden-import mac_app_backend \
+  --hidden-import workspace_paths --hidden-import hub_sync \
   "$ROOT/scripts/macos/workspace_os_helper.py"
 swiftc "$ROOT/scripts/macos/WorkspaceApp.swift" -O -target arm64-apple-macos13.0 \
   -o "$APP/Contents/MacOS/WorkspaceOS" -framework AppKit -framework WebKit

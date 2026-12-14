@@ -24,6 +24,34 @@ from alert_center import build_alert_center, save_alert_center
 from health import save_health, workspace_health
 from location_snapshot import build_location_snapshot, save_location_snapshot
 from path_safety import is_link_or_reparse
+from workspace_paths import is_modern_workspace, paths_for
+
+
+def live_storage(root: Path) -> dict[str, Any]:
+    """Query storage capacity independently of metadata, with a hard timeout."""
+    result: dict[str, Any] = {"available": False, "error": "NAS capacity probe did not complete."}
+
+    def _probe() -> None:
+        try:
+            total, used, free = shutil.disk_usage(root)
+            result.clear()
+            result.update({
+                "available": True,
+                "total": total,
+                "used": used,
+                "free": free,
+                "percent": round((used / total * 100) if total else 0, 1),
+            })
+        except OSError as exc:
+            result.clear()
+            result.update({"available": False, "error": str(exc)})
+
+    t = threading.Thread(target=_probe, daemon=True)
+    t.start()
+    t.join(timeout=6.0)
+    if t.is_alive():
+        return {"available": False, "error": "NAS capacity query timed out."}
+    return result
 
 
 def _under(root: Path, candidate: Path) -> bool:
@@ -61,7 +89,11 @@ def _safe_relative(value: Any, *, allow_empty: bool = False) -> str:
     if not parts or any(part in {"", ".", ".."} for part in parts):
         raise ValueError("文件路径不安全")
     lowered = [part.casefold() for part in parts]
-    if lowered[0] == "08_indexes" or any(part in SKIP_PARTS for part in lowered):
+    if (
+        lowered[0] == "08_indexes"
+        or (lowered[0] == "09_system" and len(lowered) > 1 and lowered[1] in {"runtimelogs", "systemlog"})
+        or any(part in SKIP_PARTS for part in lowered)
+    ):
         raise ValueError("该路径不属于可同步范围")
     return PurePosixPath(*parts).as_posix()
 
@@ -130,6 +162,18 @@ class SyncJobs:
         self.lock = threading.Lock()
         self.snapshot_lock = threading.RLock()
         self.transfer_lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._refresh_state: dict[str, Any] = {
+            "running": False,
+            "phase": "idle",
+            "dirs_scanned": 0,
+            "files_scanned": 0,
+            "started_at": "",
+            "finished_at": "",
+            "files": 0,
+            "directories": 0,
+            "error": "",
+        }
         self.last_preserved_log = ""
         self._last_persist = 0.0
 
@@ -161,11 +205,23 @@ class SyncJobs:
             try: temporary.unlink(missing_ok=True)
             except OSError: pass
 
-    def _snapshot(self, *, live_nas: bool = False, transferred: list[str] | None = None) -> dict[str, Any]:
+    def _snapshot(
+        self,
+        *,
+        live_nas: bool = False,
+        transferred: list[str] | None = None,
+        on_progress: Any = None,
+    ) -> dict[str, Any]:
         with self.snapshot_lock:
-            return self._snapshot_locked(live_nas=live_nas, transferred=transferred)
+            return self._snapshot_locked(live_nas=live_nas, transferred=transferred, on_progress=on_progress)
 
-    def _snapshot_locked(self, *, live_nas: bool = False, transferred: list[str] | None = None) -> dict[str, Any]:
+    def _snapshot_locked(
+        self,
+        *,
+        live_nas: bool = False,
+        transferred: list[str] | None = None,
+        on_progress: Any = None,
+    ) -> dict[str, Any]:
         previous_path = self.dashboard.with_suffix(".json")
         previous = None
         try:
@@ -199,12 +255,13 @@ class SyncJobs:
                     parent = parent.parent
             previous["files"] = list(records.values())
             previous["directories"] = list(directories.values())
-        health_output = self.computer / "08_Indexes" / "Health" / "workspace-health.json"
+        indexes_dir = paths_for(self.computer).indexes if is_modern_workspace(self.computer) else (self.computer / "08_Indexes")
+        health_output = indexes_dir / "Health" / "workspace-health.json"
         save_health(workspace_health(self.computer, self.computer.parent / "WorkspaceSnapshots", self.nas), health_output)
-        save_alert_center(build_alert_center(self.computer), self.computer / "08_Indexes" / "Alerts" / "control-plane.json")
+        save_alert_center(build_alert_center(self.computer), indexes_dir / "Alerts" / "control-plane.json")
         snapshot = build_location_snapshot(
             self.computer, self.nas, previous=previous, reuse_previous_nas=not live_nas,
-            refresh_nas_storage=live_nas,
+            refresh_nas_storage=live_nas, on_progress=on_progress,
         )
         save_location_snapshot(snapshot, self.dashboard)
         return snapshot
@@ -215,6 +272,7 @@ class SyncJobs:
         result = {
             "ok": True,
             "files": len(snapshot.get("files", [])),
+            "directories": len(snapshot.get("directories", [])),
             "refreshed_at": datetime.now(timezone.utc).isoformat(),
         }
         if live_nas:
@@ -225,14 +283,64 @@ class SyncJobs:
                 result["publish_error"] = str(exc)
         return result
 
+    def refresh_status(self) -> dict[str, Any]:
+        with self._refresh_lock:
+            return dict(self._refresh_state)
+
+    def start_refresh_async(self, *, live_nas: bool = True) -> dict[str, Any]:
+        with self._refresh_lock:
+            if self._refresh_state["running"]:
+                return dict(self._refresh_state)
+            self._refresh_state = {
+                "running": True,
+                "phase": "starting",
+                "dirs_scanned": 0,
+                "files_scanned": 0,
+                "started_at": datetime.now(timezone.utc).isoformat(),
+                "finished_at": "",
+                "files": 0,
+                "directories": 0,
+                "error": "",
+            }
+
+        def _worker() -> None:
+            def _on_progress(phase: str, dirs: int, files: int) -> None:
+                with self._refresh_lock:
+                    self._refresh_state["phase"] = phase
+                    self._refresh_state["dirs_scanned"] = dirs
+                    self._refresh_state["files_scanned"] = files
+
+            try:
+                snapshot = self._snapshot(live_nas=live_nas, on_progress=_on_progress)
+                if live_nas:
+                    try:
+                        self.publish_dashboard()
+                    except OSError:
+                        pass
+                with self._refresh_lock:
+                    self._refresh_state["running"] = False
+                    self._refresh_state["phase"] = "done"
+                    self._refresh_state["files"] = len(snapshot.get("files", []))
+                    self._refresh_state["directories"] = len(snapshot.get("directories", []))
+                    self._refresh_state["finished_at"] = datetime.now(timezone.utc).isoformat()
+            except Exception as exc:
+                with self._refresh_lock:
+                    self._refresh_state["running"] = False
+                    self._refresh_state["phase"] = "error"
+                    self._refresh_state["error"] = str(exc)
+                    self._refresh_state["finished_at"] = datetime.now(timezone.utc).isoformat()
+
+        threading.Thread(target=_worker, name="workspace-os-dashboard-refresh", daemon=True).start()
+        return self.refresh_status()
+
     def publish_dashboard(self) -> None:
         """Explicit refresh publishes only generated NEXUS artifacts."""
         with self.snapshot_lock:
             for root in (self.computer, self.nas):
-                output = root / "08_Indexes"
+                output = paths_for(root).indexes if is_modern_workspace(root) else (root / "08_Indexes")
                 if not root.is_dir() or _contains_link(root, output):
                     raise OSError(f"看板目标不可访问：{output}")
-                output.mkdir(exist_ok=True)
+                output.mkdir(parents=True, exist_ok=True)
                 for suffix in (".html", ".json"):
                     source = self.dashboard.with_suffix(suffix)
                     target = output / ("file-locations" + suffix)
@@ -788,7 +896,7 @@ class SyncJobs:
             )
 
 
-def serve(computer: str, nas: str, dashboard: str, port: int, idle_timeout: float = 30.0, ready_file: str | None = None) -> None:
+def serve(computer: str, nas: str, dashboard: str, port: int, idle_timeout: float = 300.0, ready_file: str | None = None) -> None:
     jobs = SyncJobs(Path(computer), Path(nas), Path(dashboard))
     activity = {"last": time.monotonic()}
 
@@ -828,6 +936,12 @@ def serve(computer: str, nas: str, dashboard: str, port: int, idle_timeout: floa
                 return
             if path == "/api/sync/jobs":
                 self.send_json(HTTPStatus.OK, jobs.list_jobs())
+                return
+            if path == "/api/storage":
+                self.send_json(HTTPStatus.OK, {"nas_storage": live_storage(jobs.nas)})
+                return
+            if path == "/api/refresh/status":
+                self.send_json(HTTPStatus.OK, jobs.refresh_status())
                 return
             if path == "/api/open-folder":
                 try:
@@ -872,7 +986,11 @@ def serve(computer: str, nas: str, dashboard: str, port: int, idle_timeout: floa
                 try:
                     query = urlparse(self.path).query
                     live_nas = "live=1" in query or "live=true" in query.lower()
-                    self.send_json(HTTPStatus.OK, jobs.refresh_snapshot(live_nas=live_nas))
+                    is_async = "async=1" in query or "async=true" in query.lower()
+                    if is_async:
+                        self.send_json(HTTPStatus.ACCEPTED, jobs.start_refresh_async(live_nas=live_nas))
+                    else:
+                        self.send_json(HTTPStatus.OK, jobs.refresh_snapshot(live_nas=live_nas))
                 except Exception as exc:
                     self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
                 return
@@ -908,7 +1026,7 @@ def serve(computer: str, nas: str, dashboard: str, port: int, idle_timeout: floa
             if idle_timeout <= 0 or time.monotonic() - activity["last"] < idle_timeout:
                 continue
             running = any(job.get("status") in {"queued", "scanning", "running"} for job in jobs.list_jobs().get("jobs", []))
-            if running:
+            if running or jobs.refresh_status().get("running"):
                 activity["last"] = time.monotonic()
                 continue
             server.shutdown()
@@ -922,7 +1040,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Workspace OS local dashboard sync service")
     parser.add_argument("--computer", required=True); parser.add_argument("--nas", required=True)
     parser.add_argument("--dashboard", required=True); parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--idle-timeout", type=float, default=30.0)
+    parser.add_argument("--idle-timeout", type=float, default=300.0)
     args = parser.parse_args()
     serve(args.computer, args.nas, args.dashboard, args.port, args.idle_timeout)
     return 0

@@ -8,7 +8,7 @@ param(
     [int]$Limit = 50
 )
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$Database = Join-Path $WorkspacePath '08_Indexes\Search\workspace-search.db'
+$Database = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Search\workspace-search.db'
 $Arguments = @('search', $Query, '--database', $Database, '--limit', "$Limit")
 if ($Project) { $Arguments += @('--project', $Project) }
 if ($Category) { $Arguments += @('--category', $Category) }

@@ -13,17 +13,14 @@ from typing import Any
 
 from backup import MANIFEST_NAME
 from path_safety import is_link_or_reparse
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 ELIGIBLE_TOP_LEVELS = {
     "00_Inbox",
     "01_Projects",
-    "02_Knowledge",
-    "03_Media",
-    "04_AI",
-    "05_Shared",
-    "06_Release",
-    "09_Templates",
+    "02_The-Wisdom-Playbook",
+    "03_Files",
 }
 EXCLUDED_PARTS = {
     ".git",
@@ -206,10 +203,10 @@ def run_restore_drill(
     report_path = (
         Path(output)
         if output
-        else workspace_root / "08_Indexes" / "RecoveryDrills" / "latest-restore-drill.json"
+        else paths_for(workspace_root).indexes / "RecoveryDrills" / "latest-restore-drill.json"
     )
     verification_path = (
-        workspace_root / "08_Indexes" / "BackupVerification" / "latest-snapshot-verification.json"
+        paths_for(workspace_root).indexes / "BackupVerification" / "latest-snapshot-verification.json"
     )
     try:
         verification = _read_json(verification_path)

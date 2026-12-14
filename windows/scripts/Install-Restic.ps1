@@ -1,6 +1,6 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string]$Destination = 'D:\Workspace\07_Admin\WorkspaceOS\tools',
+    [string]$Destination = 'D:\Workspace\09_System\Bridge-Core\tools',
     [switch]$Replace
 )
 Set-StrictMode -Version Latest

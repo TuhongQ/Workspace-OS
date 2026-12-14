@@ -6,7 +6,7 @@ param(
     [string]$DeviceId,
     [Parameter(Mandatory)]
     [string]$Destination,
-    [string[]]$Include = @('01_Projects', '02_Knowledge', '03_Media', '04_Deliverables'),
+    [string[]]$Include = @('00_Inbox', '01_Projects', '02_The-Wisdom-Playbook', '03_Files'),
     [ValidateRange(1, 102400)]
     [int]$MaxFileMB = 512,
     [switch]$ConfirmProtectedTransport,

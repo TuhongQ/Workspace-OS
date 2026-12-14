@@ -13,6 +13,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     var generation = UUID()
     let fm = FileManager.default
     let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/WorkspaceOS/control-center-settings.json")
+    let hubConfigURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/WorkspaceOS/hub-config.json")
     var settings: [String: String] = [:]
     var status = NSTextField(labelWithString: "正在启动…")
     var logHandle: FileHandle?
@@ -42,6 +43,11 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         let toolsMenu = NSMenu(title: "Workspace"); toolsItem.submenu = toolsMenu
         toolsMenu.addItem(withTitle: "更新 NEXUS", action: #selector(refresh), keyEquivalent: "r")
         toolsMenu.addItem(withTitle: "连接 NAS（SMB）", action: #selector(connectNAS), keyEquivalent: "k")
+        toolsMenu.addItem(.separator())
+        toolsMenu.addItem(withTitle: "Hub 联邦设置…", action: #selector(hubSettings), keyEquivalent: "")
+        toolsMenu.addItem(withTitle: "推送索引到中心", action: #selector(pushHubIndex), keyEquivalent: "u")
+        toolsMenu.addItem(withTitle: "打开分布式中心", action: #selector(openHub), keyEquivalent: "")
+        toolsMenu.addItem(.separator())
         toolsMenu.addItem(withTitle: "QuickConnect 网页访问", action: #selector(quickConnect), keyEquivalent: "")
         toolsMenu.addItem(withTitle: "在浏览器中打开", action: #selector(openBrowser), keyEquivalent: "")
         toolsMenu.addItem(withTitle: "使用说明", action: #selector(help), keyEquivalent: "?")
@@ -52,22 +58,24 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 850),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "Workspace OS · NEXUS"
+        window.title = "Workspace OS 2.0.7 · NEXUS"
         window.minSize = NSSize(width: 900, height: 620)
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("WorkspaceOSNativeWindow")
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = .windowBackgroundColor
+        window.backgroundColor = NSColor(red: 0.035, green: 0.043, blue: 0.063, alpha: 1.0)
         let config = WKWebViewConfiguration()
         web = WKWebView(frame: .zero, configuration: config)
+        web.setValue(false, forKey: "drawsBackground")
         web.navigationDelegate = self; web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         if #available(macOS 13.3, *) { web.isInspectable = true }
         let bar = NSStackView()
-        bar.orientation = .horizontal; bar.spacing = 12
+        bar.orientation = .horizontal; bar.spacing = 10
         for (title, selector) in [("本地文件", #selector(openLocal)), ("NAS 文件", #selector(openNAS)),
                                   ("连接 NAS", #selector(connectNAS)), ("更新 NEXUS", #selector(refresh)),
-                                  ("设置", #selector(preferences))] {
+                                  ("Hub 设置", #selector(hubSettings)), ("推送索引", #selector(pushHubIndex)),
+                                  ("分布式中心", #selector(openHub)), ("设置", #selector(preferences))] {
             let button = NSButton(title: title, target: self, action: selector)
             button.bezelStyle = .rounded
             bar.addArrangedSubview(button)
@@ -142,7 +150,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
                     try? self.fm.removeItem(at: ready)
                     self.baseURL = url
                     self.web.load(URLRequest(url: url))
-                    self.status.stringValue = "2.0.6 · 手动传输 · 无自动同步"
+                    self.status.stringValue = "2.0.7 · 手动传输 · 分布式联邦就绪"
                 } else if Date().timeIntervalSince(self.launchTime) > 60 {
                     timer.invalidate()
                     self.status.stringValue = "启动耗时较长 · 请查看日志或重新启动服务"
@@ -176,9 +184,153 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     @objc func retry() { whenIdle { self.startBackend() } }
     @objc func refresh() {
         guard baseURL != nil else { alert("服务尚未就绪", "请先等待启动完成。"); return }
-        web.evaluateJavaScript("void refreshDirectories()") { [weak self] _, error in
+        web.evaluateJavaScript("void refreshDirectories({live:true})") { [weak self] _, error in
             if let error = error { self?.alert("更新未启动", error.localizedDescription) }
         }
+    }
+
+    func loadHubConfig() -> [String: String] {
+        guard let data = try? Data(contentsOf: hubConfigURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        var out: [String: String] = [:]
+        for (k, v) in json {
+            if let s = v as? String { out[k] = s }
+        }
+        return out
+    }
+
+    func runHelperCLI(_ args: [String]) -> (code: Int32, stdout: String, stderr: String) {
+        let process = Process()
+        process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/WorkspaceOSHelper")
+        process.arguments = ["cli"] + args
+        var env = ProcessInfo.processInfo.environment
+        env["WORKSPACE_OS_ROOT"] = root.path
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        process.environment = env
+        let outPipe = Pipe(), errPipe = Pipe()
+        process.standardOutput = outPipe; process.standardError = errPipe
+        do {
+            try process.run()
+            process.waitUntilExit()
+            let out = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            return (process.terminationStatus, out, err)
+        } catch {
+            return (-1, "", error.localizedDescription)
+        }
+    }
+
+    @objc func hubSettings() {
+        _ = showHubSettingsModal()
+    }
+
+    @discardableResult
+    func showHubSettingsModal() -> Bool {
+        let cfg = loadHubConfig()
+        let curURL = (cfg["hub_url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let curDev = (cfg["device_name"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let curWS = (cfg["workspace_path"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasTok = !(cfg["token"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        let dialog = NSAlert()
+        dialog.messageText = "Hub 联邦设置 · LAN NAS Hub"
+        dialog.informativeText = "配置与 Token 仅保存在本机受保护路径（~/Library/Application Support/WorkspaceOS/hub-config.json），不上传、不进入仓库。"
+        dialog.addButton(withTitle: "保存配置"); dialog.addButton(withTitle: "取消")
+
+        let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
+        let urlField = NSTextField(string: curURL.isEmpty ? "http://192.168.1.98:8765" : curURL)
+        let devField = NSTextField(string: curDev.isEmpty ? (Host.current().localizedName ?? "MacBook") : curDev)
+        let wsField = NSTextField(string: curWS.isEmpty ? computer : curWS)
+        let tokField = NSSecureTextField(string: "")
+        tokField.placeholderString = hasTok ? "已配置（留空保持不变）" : "可选，未开启 PIN 留空即可"
+        let clearCheck = NSButton(checkboxWithTitle: "清除已保存的 Token", target: nil, action: nil)
+
+        for (title, control) in [
+            ("Hub 地址（例如 http://192.168.1.98:8765）", urlField as NSView),
+            ("设备名称", devField as NSView),
+            ("Workspace 路径", wsField as NSView),
+            ("Bearer Token", tokField as NSView)
+        ] {
+            stack.addArrangedSubview(NSTextField(labelWithString: title))
+            control.widthAnchor.constraint(equalToConstant: 460).isActive = true
+            stack.addArrangedSubview(control)
+        }
+        stack.addArrangedSubview(clearCheck)
+        stack.frame = NSRect(x: 0, y: 0, width: 460, height: 245)
+        dialog.accessoryView = stack
+
+        guard dialog.runModal() == .alertFirstButtonReturn else { return false }
+        let hubURL = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parsed = URL(string: hubURL), ["http", "https"].contains(parsed.scheme ?? ""), parsed.host != nil else {
+            alert("Hub 地址无效", "请输入有效的 http:// 或 https:// 地址。"); return false
+        }
+        var args = ["hub-config", "--hub-url", hubURL,
+                    "--device-name", devField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                    "--workspace", wsField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if clearCheck.state == .on {
+            args.append("--clear-token")
+        } else {
+            let tok = tokField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !tok.isEmpty { args.append(contentsOf: ["--token", tok]) }
+        }
+        let res = runHelperCLI(args)
+        guard res.code == 0 else {
+            alert("保存失败", res.stderr.isEmpty ? res.stdout : res.stderr); return false
+        }
+        status.stringValue = "Hub 配置已保存：\(hubURL)"
+        return true
+    }
+
+    @objc func pushHubIndex() {
+        var cfg = loadHubConfig()
+        var hubURL = (cfg["hub_url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if hubURL.isEmpty {
+            guard showHubSettingsModal() else { return }
+            cfg = loadHubConfig()
+            hubURL = (cfg["hub_url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if hubURL.isEmpty { return }
+        }
+        let targetWS = (cfg["workspace_path"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let wsPath = targetWS.isEmpty ? computer : targetWS
+
+        let confirm = NSAlert()
+        confirm.messageText = "推送工作区索引到分布式中心"
+        confirm.informativeText = "工作区：\(wsPath)\n中心地址：\(hubURL)\n\n说明：仅扫描并上传目录与文件元数据索引，不上传正文，不修改本地文件。"
+        confirm.addButton(withTitle: "立即推送"); confirm.addButton(withTitle: "取消")
+        guard confirm.runModal() == .alertFirstButtonReturn else { return }
+
+        status.stringValue = "正在扫描并推送索引到 \(hubURL)…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let res = self.runHelperCLI(["hub-push", "--workspace", wsPath])
+            DispatchQueue.main.async {
+                if res.code == 0,
+                   let data = res.stdout.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    let files = obj["total_files"] as? Int ?? 0
+                    let dirs = obj["total_dirs"] as? Int ?? 0
+                    self.status.stringValue = "已推送 \(dirs) 目录 / \(files) 文件至中心"
+                    self.alert("索引推送成功", "已同步 \(dirs) 个目录、\(files) 个文件元数据至：\n\(hubURL)")
+                } else {
+                    self.status.stringValue = "索引推送失败"
+                    self.alert("索引推送失败", res.stderr.isEmpty ? res.stdout : res.stderr)
+                }
+            }
+        }
+    }
+
+    @objc func openHub() {
+        var cfg = loadHubConfig()
+        var hubURL = (cfg["hub_url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if hubURL.isEmpty {
+            guard showHubSettingsModal() else { return }
+            cfg = loadHubConfig()
+            hubURL = (cfg["hub_url"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let url = URL(string: hubURL), ["http", "https"].contains(url.scheme ?? "") else {
+            alert("Hub 地址无效", "请先在「Hub 设置」中配置有效地址。"); return
+        }
+        NSWorkspace.shared.open(url)
     }
     @objc func openLocal() { openFolder(computer) }
     @objc func openNAS() { openFolder(nas) }
@@ -275,7 +427,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
     @objc func openLogs() { NSWorkspace.shared.open(fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/WorkspaceOS")) }
     @objc func help() { NSWorkspace.shared.open(root.appendingPathComponent("docs/mac-app-2.0.6.md")) }
-    @objc func about() { alert("Workspace OS 2.0.6 · Mac", "NEXUS 原生单入口\n本机内置 Python 服务 · 手动传输\n自动同步、自动删除、开机自启均未启用。") }
+    @objc func about() { alert("Workspace OS 2.0.7 · Mac", "NEXUS 原生单入口\n2026 目录结构 · 并行扫描 · LAN NAS Hub 联邦索引\n自动同步、自动删除、开机自启均未启用。") }
     func alert(_ title: String, _ message: String) {
         let dialog = NSAlert(); dialog.messageText = title; dialog.informativeText = message; dialog.runModal()
     }

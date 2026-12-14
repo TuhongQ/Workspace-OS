@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from path_safety import is_link_or_reparse, is_reparse_point, link_escapes_root
+from workspace_paths import paths_for
 
 MANIFEST_NAME = "WORKSPACE-SNAPSHOT-MANIFEST.json"
 CACHE_DIRECTORY_NAMES = {".vs", "__pycache__", ".pytest_cache", "node_modules", ".venv"}
@@ -176,7 +177,7 @@ def _load_manifest(snapshot: Path) -> dict[str, Any]:
 
 
 def _write_backup_status(workspace: Path, data: dict[str, Any]) -> Path:
-    target = workspace / "07_Admin" / "WorkspaceOS" / "backup-status.json"
+    target = paths_for(workspace).backups / "backup-status.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -185,7 +186,7 @@ def _write_backup_status(workspace: Path, data: dict[str, Any]) -> Path:
 
 
 def _write_verification_evidence(workspace: Path, data: dict[str, Any]) -> Path:
-    target = workspace / "08_Indexes" / "BackupVerification" / "latest-snapshot-verification.json"
+    target = paths_for(workspace).indexes / "BackupVerification" / "latest-snapshot-verification.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

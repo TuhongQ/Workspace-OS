@@ -8,29 +8,30 @@ param(
     [int]$PublishTimeoutSeconds = 60
 )
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$Database = Join-Path $WorkspacePath '08_Indexes\Search\workspace-search.db'
-$SearchStatus = Join-Path $WorkspacePath '08_Indexes\Search\search-status.json'
-$Graph = Join-Path $WorkspacePath '08_Indexes\Graph\workspace-graph.json'
-$DeviceManifest = Join-Path $WorkspacePath '08_Indexes\Devices\local-device-manifest.json'
-$Health = Join-Path $WorkspacePath '08_Indexes\Health\workspace-health.json'
-$NasProbe = Join-Path $WorkspacePath '08_Indexes\Health\nas-probe.json'
-$Alerts = Join-Path $WorkspacePath '08_Indexes\Alerts\control-plane.json'
-$Recovery = Join-Path $WorkspacePath '08_Indexes\Recovery\recovery-readiness.json'
-$Security = Join-Path $WorkspacePath '08_Indexes\Security\change-guard.json'
-$SecurityAudit = Join-Path $WorkspacePath '08_Indexes\Security\security-audit.json'
-$SecurityBaseline = Join-Path $WorkspacePath '08_Indexes\Security\change-baseline.json'
-$NotificationOutbox = Join-Path $WorkspacePath '08_Indexes\Alerts\notification-outbox.json'
-$PublishStatus = Join-Path $WorkspacePath '08_Indexes\Alerts\nas-publish-status.json'
-$Dashboard = Join-Path $WorkspacePath '08_Indexes\file-locations.html'
+$IndexRoot = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes'
+$Database = Join-Path $IndexRoot 'Search\workspace-search.db'
+$SearchStatus = Join-Path $IndexRoot 'Search\search-status.json'
+$Graph = Join-Path $IndexRoot 'Graph\workspace-graph.json'
+$DeviceManifest = Join-Path $IndexRoot 'Devices\local-device-manifest.json'
+$Health = Join-Path $IndexRoot 'Health\workspace-health.json'
+$NasProbe = Join-Path $IndexRoot 'Health\nas-probe.json'
+$Alerts = Join-Path $IndexRoot 'Alerts\control-plane.json'
+$Recovery = Join-Path $IndexRoot 'Recovery\recovery-readiness.json'
+$Security = Join-Path $IndexRoot 'Security\change-guard.json'
+$SecurityAudit = Join-Path $IndexRoot 'Security\security-audit.json'
+$SecurityBaseline = Join-Path $IndexRoot 'Security\change-baseline.json'
+$NotificationOutbox = Join-Path $IndexRoot 'Alerts\notification-outbox.json'
+$PublishStatus = Join-Path $IndexRoot 'Alerts\nas-publish-status.json'
+$Dashboard = Join-Path $IndexRoot 'file-locations.html'
 $Publisher = Join-Path $PSScriptRoot 'Publish-WorkspaceDashboard.ps1'
 $NasProbeWorker = Join-Path $PSScriptRoot 'Probe-WorkspaceNas.ps1'
 $TaskStatusExporter = Join-Path $PSScriptRoot 'Export-WorkspaceTaskStatus.ps1'
-$TaskStatus = Join-Path $WorkspacePath '08_Indexes\Health\scheduled-tasks.json'
-$MaintenanceAudit = Join-Path $WorkspacePath '08_Indexes\Health\maintenance-audit.json'
+$TaskStatus = Join-Path $IndexRoot 'Health\scheduled-tasks.json'
+$MaintenanceAudit = Join-Path $IndexRoot 'Health\maintenance-audit.json'
 $MaintenancePolicy = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'config\maintenance-policy.json'
 $CurrentTaskUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $AlertDispatcher = Join-Path $PSScriptRoot 'Dispatch-WorkspaceAlerts.ps1'
-$EvidenceStatus = Join-Path $WorkspacePath '08_Indexes\Evidence\status.json'
+$EvidenceStatus = Join-Path $IndexRoot 'Evidence\status.json'
 
 function Write-NasPublishStatus {
     param(
@@ -49,7 +50,7 @@ function Write-NasPublishStatus {
         exit_code = $ExitCode
         duration_ms = $DurationMilliseconds
         timeout_seconds = $PublishTimeoutSeconds
-        destination = (Join-Path $NasPath '08_Indexes')
+        destination = (Join-Path $NasPath '09_System\RuntimeLogs\WorkspaceOS\Indexes')
     }
     $StatusDirectory = Split-Path -Parent $PublishStatus
     New-Item -ItemType Directory -Force -Path $StatusDirectory | Out-Null
@@ -151,7 +152,7 @@ Invoke-WorkspaceOSPython -Arguments @(
 )
 Invoke-WorkspaceOSPython -Arguments @(
     'recovery-readiness', '--workspace', $WorkspacePath, '--snapshots', $SnapshotPath,
-    '--restic-executable', (Join-Path $WorkspacePath '07_Admin\WorkspaceOS\tools\restic.exe'),
+    '--restic-executable', (Join-Path $WorkspacePath '09_System\Bridge-Core\tools\restic.exe'),
     '--output', $Recovery
 )
 & $TaskStatusExporter -WorkspacePath $WorkspacePath | Out-Null

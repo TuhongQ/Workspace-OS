@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from path_safety import is_link_or_reparse
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 SEVERITY_RANK = {"INFO": 0, "WARNING": 1, "ERROR": 2, "CRITICAL": 3}
@@ -23,8 +24,9 @@ SKIP_DIRECTORIES = {
     "$recycle.bin", "#recycle", "@eadir",
 }
 SKIP_PREFIXES = {
-    "08_indexes",
-    "06_release/packages/_workspaceos_trash",
+    "09_system/runtimelogs",
+    "09_system/systemlog",
+    "09_system/runtimelogs/workspaceos/indexes/_workspaceos_trash",
 }
 PROTECTED_NAMES = {"private", "accounts", "certificates", "secrets"}
 TEXT_EXTENSIONS = {
@@ -186,7 +188,7 @@ def audit_security(
     config_file = (
         Path(config_path).expanduser().resolve()
         if config_path
-        else root / "07_Admin" / "WorkspaceOS" / "security-audit-ignore.json"
+        else paths_for(root).system / "security-audit-ignore.json"
     )
     config = _read_config(config_file)
     findings: list[dict[str, Any]] = []

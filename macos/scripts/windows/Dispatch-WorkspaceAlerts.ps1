@@ -6,7 +6,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$AlertsRoot = Join-Path $WorkspacePath '08_Indexes\Alerts'
+$AlertsRoot = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Alerts'
 $OutboxPath = Join-Path $AlertsRoot 'notification-outbox.json'
 $StatePath = Join-Path $AlertsRoot 'notification-state.json'
 

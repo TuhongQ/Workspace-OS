@@ -7,6 +7,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -44,7 +45,7 @@ def _sha256(path: Path) -> str | None:
 
 
 def _latest_drill(workspace: Path) -> tuple[Path | None, dict[str, Any] | None]:
-    root = workspace / "08_Indexes" / "RecoveryDrills"
+    root = paths_for(workspace).indexes / "RecoveryDrills"
     candidates: list[tuple[datetime, Path, dict[str, Any]]] = []
     if root.is_dir():
         for path in root.glob("*.json"):
@@ -104,7 +105,7 @@ def build_recovery_readiness(
     def add(severity: str, code: str, message: str, **details: Any) -> None:
         findings.append({"severity": severity, "code": code, "message": message, **details})
 
-    status_path = root / "07_Admin" / "WorkspaceOS" / "backup-status.json"
+    status_path = paths_for(workspace).backups / "backup-status.json"
     status = _read_json(status_path)
     latest_snapshot = Path(status.get("last_snapshot", "")) if status else None
     snapshot_age = _age_hours((status or {}).get("last_snapshot_at"), current)
@@ -120,7 +121,7 @@ def build_recovery_readiness(
             target_hours=rpo_hours,
         )
 
-    verification_path = root / "08_Indexes" / "BackupVerification" / "latest-snapshot-verification.json"
+    verification_path = paths_for(workspace).indexes / "BackupVerification" / "latest-snapshot-verification.json"
     verification = _read_json(verification_path)
     verification_age = _age_hours((verification or {}).get("checked_at"), current)
     verification_matches_latest = bool(
@@ -235,7 +236,7 @@ def build_recovery_readiness(
     kit_report_path = (
         Path(recovery_kit_report).expanduser().resolve()
         if recovery_kit_report
-        else root / "08_Indexes" / "Recovery" / "latest-recovery-kit.json"
+        else paths_for(workspace).indexes / "Recovery" / "latest-recovery-kit.json"
     )
     kit_report = _read_json(kit_report_path)
     kit_checked_at = ((kit_report or {}).get("verification") or {}).get("checked_at")
@@ -252,12 +253,12 @@ def build_recovery_readiness(
         add("WARNING", "RECOVERY_KIT_STALE", "便携恢复工具包超过 30 天未更新", age_hours=kit_age)
 
     same_volume = bool(root.drive and snapshot_root.drive and root.drive.lower() == snapshot_root.drive.lower())
-    topology_path = root / "07_Admin" / "WorkspaceOS" / "backup-topology.json"
+    topology_path = paths_for(workspace).backups / "backup-topology.json"
     topology = _read_json(topology_path)
     legacy_distinct_media = bool(
         not same_volume and (topology or {}).get("local_snapshot_distinct_physical_media")
     )
-    export_path = root / "08_Indexes" / "Recovery" / "snapshot-export.json"
+    export_path = paths_for(workspace).indexes / "Recovery" / "snapshot-export.json"
     export = _read_json(export_path)
     export_age = _age_hours((export or {}).get("exported_at"), current)
     export_matches_latest = bool(
@@ -306,7 +307,7 @@ def build_recovery_readiness(
             marker=str(topology_path),
         )
 
-    restic_path = Path(restic_executable).expanduser() if restic_executable else root / "07_Admin" / "WorkspaceOS" / "tools" / "restic.exe"
+    restic_path = Path(restic_executable).expanduser() if restic_executable else paths_for(workspace).system / "Bridge-Core" / "tools" / "restic.exe"
     restic_installed = restic_path.is_file()
     restic_command = shutil.which("restic")
     try:
@@ -317,7 +318,7 @@ def build_recovery_readiness(
         )
     except (OSError, ValueError):
         restic_scope = "external-or-explicit"
-    repository_marker = root / "07_Admin" / "WorkspaceOS" / "restic-repository.json"
+    repository_marker = paths_for(workspace).backups / "restic-repository.json"
     repository = _read_json(repository_marker)
     offsite_encrypted = bool(
         repository

@@ -22,19 +22,19 @@ if (-not (Test-Path -LiteralPath $Marker -PathType Leaf)) {
 }
 
 $Output = if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    Join-Path $WorkspaceRoot '08_Indexes\Security\acl-hardening.json'
+    Join-Path $WorkspaceRoot '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\acl-hardening.json'
 }
 else {
     [IO.Path]::GetFullPath($OutputPath)
 }
 $AllowedOutputRoot = [IO.Path]::GetFullPath(
-    (Join-Path $WorkspaceRoot '08_Indexes\Security')
+    (Join-Path $WorkspaceRoot '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security')
 ).TrimEnd([IO.Path]::DirectorySeparatorChar)
 if (-not $Output.StartsWith(
     $AllowedOutputRoot + [IO.Path]::DirectorySeparatorChar,
     [StringComparison]::OrdinalIgnoreCase
 )) {
-    throw "ACL 加固报告必须位于 08_Indexes\Security：$Output"
+    throw "ACL 加固报告必须位于 09_System\RuntimeLogs\WorkspaceOS\Indexes\Security：$Output"
 }
 $CurrentUserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $TrustedSids = @(
@@ -48,9 +48,9 @@ $BroadSids = @(
     'S-1-5-32-545'
 )
 $RelativePaths = @(
-    '07_Admin\Accounts',
-    '07_Admin\Certificates',
-    '07_Admin\Private'
+    '09_System\Bridge-Core\Accounts',
+    '09_System\Bridge-Core\Certificates',
+    '09_System\Bridge-Core\Private'
 )
 
 function Convert-IdentityToSid {
@@ -239,7 +239,7 @@ if (-not $EffectiveApply -or $NeedsChange.Count -eq 0) {
 
 $Backup = if ([string]::IsNullOrWhiteSpace($BackupRoot)) {
     Join-Path $WorkspaceRoot (
-        '07_Admin\WorkspaceOS\logs\acl-backups\{0}' -f
+        '09_System\RuntimeLogs\WorkspaceOS\AclBackups\{0}' -f
         (Get-Date -Format 'yyyyMMdd-HHmmss')
     )
 }
@@ -264,7 +264,7 @@ foreach ($Item in $Targets) {
 try {
     New-Item -ItemType Directory -Path $Backup | Out-Null
     $Report.backup_root = $Backup
-    $AdminRoot = Join-Path $WorkspaceRoot '07_Admin'
+    $AdminRoot = Join-Path $WorkspaceRoot '09_System\Bridge-Core'
     Push-Location $AdminRoot
     try {
         foreach ($Item in $NeedsChange) {

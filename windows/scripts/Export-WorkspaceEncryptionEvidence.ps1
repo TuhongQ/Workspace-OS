@@ -26,19 +26,19 @@ if (-not (Test-Path -LiteralPath $Marker -PathType Leaf)) {
     throw "The target is not an initialized Workspace OS root: $WorkspaceRoot"
 }
 $Output = if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    Join-Path $WorkspaceRoot '08_Indexes\Security\encryption-evidence.json'
+    Join-Path $WorkspaceRoot '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\encryption-evidence.json'
 }
 else {
     [IO.Path]::GetFullPath($OutputPath)
 }
 $AllowedOutputRoot = [IO.Path]::GetFullPath(
-    (Join-Path $WorkspaceRoot '08_Indexes\Security')
+    (Join-Path $WorkspaceRoot '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security')
 ).TrimEnd([IO.Path]::DirectorySeparatorChar)
 if (-not $Output.StartsWith(
     $AllowedOutputRoot + [IO.Path]::DirectorySeparatorChar,
     [StringComparison]::OrdinalIgnoreCase
 )) {
-    throw "Encryption evidence must stay under 08_Indexes\Security: $Output"
+    throw "Encryption evidence must stay under 09_System\RuntimeLogs\WorkspaceOS\Indexes\Security: $Output"
 }
 
 $Root = [IO.Path]::GetPathRoot($WorkspaceRoot)

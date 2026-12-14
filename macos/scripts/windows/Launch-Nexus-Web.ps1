@@ -128,7 +128,7 @@ try {
         }
     }
 
-    $alertsPath = Join-Path $WorkspacePath '08_Indexes\Alerts\control-plane.json'
+    $alertsPath = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Alerts\control-plane.json'
     $alerts = Invoke-WorkspaceCli @('alerts', '--workspace', $WorkspacePath, '--output', $alertsPath)
     if ($alerts.ExitCode -ne 0) {
         Write-LauncherLog "Live alert refresh was skipped: $($alerts.Error.Trim())"

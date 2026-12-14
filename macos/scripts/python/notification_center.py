@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 SEVERITY_RANK = {"INFO": 0, "WARNING": 1, "ERROR": 2, "CRITICAL": 3}
 
@@ -64,11 +65,11 @@ def create_notification_outbox(
     min_severity: str = "ERROR",
 ) -> tuple[dict[str, Any], Path]:
     root = Path(workspace).expanduser().resolve()
-    control_plane_path = root / "08_Indexes" / "Alerts" / "control-plane.json"
+    control_plane_path = paths_for(root).indexes / "Alerts" / "control-plane.json"
     control_plane = _read_json(control_plane_path)
     if not control_plane:
         raise ValueError(f"控制平面报告缺失或不可读: {control_plane_path}")
-    state_path = root / "08_Indexes" / "Alerts" / "notification-state.json"
+    state_path = paths_for(root).indexes / "Alerts" / "notification-state.json"
     bundle = build_notification_bundle(control_plane, _read_json(state_path), min_severity=min_severity)
     output_path = Path(output)
     output_path.parent.mkdir(parents=True, exist_ok=True)

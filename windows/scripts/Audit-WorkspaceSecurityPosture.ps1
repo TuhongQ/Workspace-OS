@@ -7,8 +7,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$Probe = Join-Path $WorkspacePath '08_Indexes\Security\security-posture-probe.json'
-$Report = Join-Path $WorkspacePath '08_Indexes\Security\security-posture.json'
+$Probe = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\security-posture-probe.json'
+$Report = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\security-posture.json'
 $Worker = Join-Path $PSScriptRoot 'Probe-WorkspaceSecurityPosture.ps1'
 $ProbeTemporary = Join-Path `
     (Split-Path -Parent $Probe) `

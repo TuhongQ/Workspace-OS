@@ -8,8 +8,8 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$Destination = Join-Path $WorkspacePath '06_Release\Packages'
-$RecoveryIndexes = Join-Path $WorkspacePath '08_Indexes\Recovery'
+$Destination = Join-Path $WorkspacePath '09_System\Backups\WorkspaceOS\Packages'
+$RecoveryIndexes = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Recovery'
 $Arguments = @(
     'recovery-kit-retention',
     '--destination', $Destination,

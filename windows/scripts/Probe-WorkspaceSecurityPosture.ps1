@@ -13,17 +13,17 @@ $ErrorActionPreference = 'Stop'
 $WorkspaceRoot = [IO.Path]::GetFullPath($WorkspacePath).TrimEnd('\')
 $Marker = Join-Path $WorkspaceRoot '.workspace-os.json'
 $EncryptionEvidence = if ([string]::IsNullOrWhiteSpace($EncryptionEvidencePath)) {
-    Join-Path $WorkspaceRoot '08_Indexes\Security\encryption-evidence.json'
+    Join-Path $WorkspaceRoot '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\encryption-evidence.json'
 }
 else {
     [IO.Path]::GetFullPath($EncryptionEvidencePath)
 }
 $CurrentUserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $RelativePaths = @(
-    '07_Admin\Private',
-    '07_Admin\Accounts',
-    '07_Admin\Certificates',
-    '07_Admin\secrets'
+    '09_System\Bridge-Core\Private',
+    '09_System\Bridge-Core\Accounts',
+    '09_System\Bridge-Core\Certificates',
+    '09_System\Bridge-Core\secrets'
 )
 $WriteMask = 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288
 $ReadMask = 1 -bor 8 -bor 128 -bor 131072

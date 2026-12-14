@@ -7,6 +7,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 from operations_history import append_operations_record, verify_operations_history
 
@@ -45,7 +46,7 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> Path:
 
 
 def _write_signal_reports(root: Path, *, search_available: bool) -> None:
-    indexes = root / "08_Indexes"
+    indexes = paths_for(root).indexes
     reports = {
         "Search/search-status.json": {"available": search_available},
         "Recovery/recovery-readiness.json": {
@@ -114,7 +115,7 @@ def run_operations_history_drill(
         )
     )
 
-    records_dir = synthetic / "08_Indexes" / "Operations" / "records"
+    records_dir = paths_for(synthetic).indexes / "Operations" / "records"
     records = sorted(records_dir.glob("*.json"))
     first = json.loads(records[0].read_text(encoding="utf-8"))
     first["measures"]["recovery_score"] = 0
@@ -194,7 +195,7 @@ def run_operations_history_drill(
         Path(output).expanduser().resolve()
         if output
         else production
-        / "08_Indexes"
+        / "09_System" / "RuntimeLogs" / "WorkspaceOS" / "Indexes"
         / "OperationsDrills"
         / "latest-operations-history-drill.json"
     )

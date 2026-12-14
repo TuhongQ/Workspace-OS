@@ -6,9 +6,9 @@ param(
 )
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
 if ([string]::IsNullOrWhiteSpace($Output)) {
-    $Output = Join-Path $WorkspacePath '08_Indexes\BackupVerification\latest-snapshot-verification.json'
+    $Output = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\BackupVerification\latest-snapshot-verification.json'
 }
-$StatusPath = Join-Path $WorkspacePath '07_Admin\WorkspaceOS\backup-status.json'
+$StatusPath = Join-Path $WorkspacePath '09_System\Backups\WorkspaceOS\backup-status.json'
 if (-not (Test-Path -LiteralPath $StatusPath -PathType Leaf)) {
     throw "Backup status is missing: $StatusPath"
 }

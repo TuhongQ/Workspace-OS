@@ -11,7 +11,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $OutputPath = Join-Path $TargetWorkspace '08_Indexes\Devices\device-bundle-import.json'
+    $OutputPath = Join-Path $TargetWorkspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\Devices\device-bundle-import.json'
 }
 $Arguments = @(
     'device-bundle-import',

@@ -7,7 +7,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$BackupStatus = Join-Path $WorkspacePath '07_Admin\WorkspaceOS\backup-status.json'
+$BackupStatus = Join-Path $WorkspacePath '09_System\Backups\WorkspaceOS\backup-status.json'
 if (-not (Test-Path -LiteralPath $BackupStatus -PathType Leaf)) {
     throw "Backup status is missing: $BackupStatus"
 }
@@ -21,7 +21,7 @@ $ResolvedLatest = [IO.Path]::GetFullPath($LatestSnapshot)
 if (-not $ResolvedLatest.StartsWith($ResolvedRoot + '\', [StringComparison]::OrdinalIgnoreCase)) {
     throw "Latest snapshot is outside the configured snapshot root: $ResolvedLatest"
 }
-$Output = Join-Path $WorkspacePath '08_Indexes\Recovery\snapshot-export.json'
+$Output = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Recovery\snapshot-export.json'
 $Arguments = @(
     'snapshot-export',
     '--snapshot', $ResolvedLatest,

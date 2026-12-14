@@ -6,20 +6,35 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from duplicate_finder import sha256_file
-from path_safety import is_link_or_reparse
+from workspace_paths import paths_for
 
+FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 SKIP_PARTS = {
     "#recycle", "@eadir", "$recycle.bin", ".git", ".vs", "__pycache__",
     ".pytest_cache", "node_modules", ".venv", ".ds_store", ".spotlight-v100", ".fseventsd", ".trashes",
 }
 SKIP_DERIVED = {".workspace-os.json"}
-APP_VERSION = "2.0.6"
-TEMPLATE_VERSION = "2026.09.09-mac.1"
+SKIP_DERIVED_PREFIXES = (
+    "08_indexes/",
+    "09_system/runtimelogs/",
+    "09_system/systemlog/",
+)
+
+
+def _is_derived_relative(relative: str) -> bool:
+    """Hide the complete runtime/system-log trees from the user directory map."""
+    normalized = relative.replace("\\", "/").strip("/").lower()
+    return any(
+        normalized == prefix.rstrip("/") or normalized.startswith(prefix)
+        for prefix in SKIP_DERIVED_PREFIXES
+    )
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -44,45 +59,74 @@ def _storage_usage(root: Path) -> dict[str, Any]:
         return {"available": False, "error": str(exc)}
 
 
-def _scan_tree(root: Path) -> tuple[dict[str, dict[str, Any]], set[str]]:
+def _scan_tree(
+    root: Path,
+    *,
+    max_workers: int = 16,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> tuple[dict[str, dict[str, Any]], set[str]]:
     files: dict[str, dict[str, Any]] = {}
     directories: set[str] = set()
     if not root.is_dir():
         return files, directories
-    for current, dirnames, filenames in os.walk(root):
-        current_path = Path(current)
-        dirnames[:] = [
-            name for name in dirnames
-            if name.lower() not in SKIP_PARTS
-            and not is_link_or_reparse(current_path / name)
-        ]
-        for name in dirnames:
-            path = current_path / name
-            try:
-                directories.add(path.relative_to(root).as_posix())
-            except (OSError, ValueError):
-                continue
-        for name in filenames:
-            if name.lower() in SKIP_PARTS:
-                continue
-            path = current_path / name
-            try:
-                if is_link_or_reparse(path):
-                    continue
-                stat = path.stat()
-                relative = path.relative_to(root).as_posix()
-            except (OSError, ValueError):
-                continue
-            # 每台设备都会独立生成这些运行元数据；它们不同不代表用户文件冲突。
-            if relative.lower().startswith("08_indexes/") or relative in SKIP_DERIVED:
-                continue
-            files[relative] = {
-                "path": str(path),
-                "parent": str(path.parent),
-                "size": stat.st_size,
-                "modified": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
-                "modified_ns": stat.st_mtime_ns,
-            }
+
+    def _scan_dir(dir_path: Path, rel_prefix: str) -> tuple[list[tuple[Path, str]], list[str], dict[str, dict[str, Any]]]:
+        subdirs: list[tuple[Path, str]] = []
+        sub_rels: list[str] = []
+        dir_files: dict[str, dict[str, Any]] = {}
+        try:
+            with os.scandir(dir_path) as entries:
+                for entry in entries:
+                    name = entry.name
+                    if name.lower() in SKIP_PARTS or name.startswith("._"):
+                        continue
+                    rel = f"{rel_prefix}/{name}" if rel_prefix else name
+                    if _is_derived_relative(rel):
+                        continue
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        stat = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if int(getattr(stat, "st_file_attributes", 0)) & FILE_ATTRIBUTE_REPARSE_POINT:
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        sub_rels.append(rel)
+                        subdirs.append((Path(entry.path), rel))
+                    elif entry.is_file(follow_symlinks=False):
+                        if rel in SKIP_DERIVED:
+                            continue
+                        dir_files[rel] = {
+                            "path": entry.path,
+                            "parent": str(dir_path),
+                            "size": stat.st_size,
+                            "modified": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+                            "modified_ns": stat.st_mtime_ns,
+                        }
+        except OSError:
+            pass
+        return subdirs, sub_rels, dir_files
+
+    last_reported = 0
+    with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
+        pending = {pool.submit(_scan_dir, root, "")}
+        while pending:
+            done_future = next(as_completed(pending))
+            pending.remove(done_future)
+            subdirs, sub_rels, dir_files = done_future.result()
+            directories.update(sub_rels)
+            files.update(dir_files)
+            for sd_path, sd_rel in subdirs:
+                pending.add(pool.submit(_scan_dir, sd_path, sd_rel))
+            if on_progress is not None:
+                total = len(directories) + len(files)
+                if total - last_reported >= 100 or not pending:
+                    last_reported = total
+                    try:
+                        on_progress(len(directories), len(files))
+                    except Exception:
+                        pass
     return files, directories
 
 
@@ -111,11 +155,17 @@ def build_location_snapshot(
     previous: dict[str, Any] | None = None,
     reuse_previous_nas: bool = False,
     refresh_nas_storage: bool = False,
+    on_progress: Callable[[str, int, int], None] | None = None,
 ) -> dict[str, Any]:
     computer_root = Path(computer).resolve()
     # abspath is lexical and does not issue a network stat against an SMB root.
     nas_root = Path(os.path.abspath(os.path.expanduser(str(nas))))
-    local_files, local_directories = _scan_tree(computer_root)
+    if on_progress:
+        on_progress("scanning_local", 0, 0)
+    local_files, local_directories = _scan_tree(
+        computer_root,
+        on_progress=(lambda d, f: on_progress("scanning_local", d, f)) if on_progress else None,
+    )
     cached_nas_files = {
         item["relative"]: item["nas"]
         for item in (previous or {}).get("files", [])
@@ -133,7 +183,7 @@ def build_location_snapshot(
             if item.get("nas")
         }
         nas_scan_mode = "cached" if previous.get("nas_root") == str(nas_root) else "cached-alias"
-        nas_metadata_at = previous.get("nas_metadata_at") or previous.get("generated_at")
+        nas_metadata_at = previous.get("generated_at")
     elif reuse_previous_nas:
         # Scheduled/offline-first refreshes must never fall back to a live SMB
         # traversal. An explicit --refresh-nas is required to rebuild metadata.
@@ -141,16 +191,15 @@ def build_location_snapshot(
         nas_scan_mode = "cache-miss"
         nas_metadata_at = None
     else:
-        nas_files, nas_directories = _scan_tree(nas_root)
+        if on_progress:
+            on_progress("scanning_nas", 0, 0)
+        nas_files, nas_directories = _scan_tree(
+            nas_root,
+            on_progress=(lambda d, f: on_progress("scanning_nas", d, f)) if on_progress else None,
+        )
         nas_scan_mode = "live"
         nas_metadata_at = datetime.now(timezone.utc).isoformat()
-    try:
-        nas_connected = nas_root.is_dir()
-    except OSError:
-        nas_connected = False
     records = []
-    nas_files = {relative: record for relative, record in nas_files.items()
-                 if Path(relative).name.casefold() not in SKIP_PARTS}
     previous_files = {item["relative"]: item for item in (previous or {}).get("files", [])}
     hash_limit = hash_max_mb * 1024 * 1024
     for relative in sorted(set(local_files) | set(nas_files)):
@@ -198,61 +247,41 @@ def build_location_snapshot(
               for state in ("COMPUTER_ONLY", "NAS_ONLY", "BOTH_SAME", "BOTH_UNVERIFIED", "CONFLICT")}
     directories = [{"relative": relative, "computer": relative in local_directories, "nas": relative in nas_directories}
                    for relative in sorted(local_directories | nas_directories)]
-    control_plane = _load_json(computer_root / "08_Indexes" / "Alerts" / "control-plane.json")
-    search_status = _load_json(computer_root / "08_Indexes" / "Search" / "search-status.json")
-    if not search_status:
-        search_status = _load_json(computer_root / "08_Indexes" / "search-maintain.json")
-    graph = _load_json(computer_root / "08_Indexes" / "Graph" / "workspace-graph.json")
-    task_status = _load_json(computer_root / "08_Indexes" / "Health" / "scheduled-tasks.json")
-    recovery = _load_json(computer_root / "08_Indexes" / "Recovery" / "recovery-readiness.json")
-    if not recovery:
-        recovery = _load_json(computer_root / "08_Indexes" / "recovery-readiness.json")
-    security = _load_json(computer_root / "08_Indexes" / "Security" / "change-guard.json")
-    security_audit = _load_json(computer_root / "08_Indexes" / "Security" / "security-audit.json")
-    security_posture = _load_json(computer_root / "08_Indexes" / "Security" / "security-posture.json")
+    indexes = paths_for(computer_root).indexes
+    control_plane = _load_json(indexes / "Alerts" / "control-plane.json")
+    search_status = _load_json(indexes / "Search" / "search-status.json")
+    graph = _load_json(indexes / "Graph" / "workspace-graph.json")
+    task_status = _load_json(indexes / "Health" / "scheduled-tasks.json")
+    recovery = _load_json(indexes / "Recovery" / "recovery-readiness.json")
+    security = _load_json(indexes / "Security" / "change-guard.json")
+    security_audit = _load_json(indexes / "Security" / "security-audit.json")
+    security_posture = _load_json(indexes / "Security" / "security-posture.json")
     acl_hardening = _load_json(
-        computer_root / "08_Indexes" / "Security" / "acl-hardening.json"
+        indexes / "Security" / "acl-hardening.json"
     )
-    device_manifest = _load_json(computer_root / "08_Indexes" / "Devices" / "local-device-manifest.json")
-    device_sync = _load_json(computer_root / "08_Indexes" / "Devices" / "device-sync-status.json")
-    device_apply = _load_json(computer_root / "08_Indexes" / "Devices" / "device-apply-status.json")
-    evidence = _load_json(computer_root / "08_Indexes" / "Evidence" / "status.json")
+    device_manifest = _load_json(indexes / "Devices" / "local-device-manifest.json")
+    device_sync = _load_json(indexes / "Devices" / "device-sync-status.json")
+    device_apply = _load_json(indexes / "Devices" / "device-apply-status.json")
+    evidence = _load_json(indexes / "Evidence" / "status.json")
     operations_history = _load_json(
-        computer_root / "08_Indexes" / "Operations" / "operations-history-status.json"
+        indexes / "Operations" / "operations-history-status.json"
     )
     operational_slo = _load_json(
-        computer_root / "08_Indexes" / "Operations" / "operational-slo.json"
+        indexes / "Operations" / "operational-slo.json"
     )
     operations_drill = _load_json(
-        computer_root
-        / "08_Indexes"
+        indexes
         / "OperationsDrills"
         / "latest-operations-history-drill.json"
     )
-    nas_storage = (
-        _storage_usage(nas_root)
-        if refresh_nas_storage or not reuse_previous_nas
-        else (previous or {}).get("nas_storage", {"available": False, "error": "NAS capacity cache is unavailable."})
-    )
-    nas_metadata_status = {
-        "live": "connected",
-        "cached": "metadata-cached",
-        "cached-alias": "metadata-cached",
-        "cache-miss": "missing",
-    }.get(nas_scan_mode, "missing")
-    nas_capacity_status = (
-        "connected" if nas_storage.get("available")
-        else "capacity-unavailable" if nas_connected
-        else "offline"
-    )
-    return {"schema_version": "2.8", "generated_at": datetime.now(timezone.utc).isoformat(),
-            "app_version": APP_VERSION, "template_version": TEMPLATE_VERSION,
+    return {"schema_version": "2.7", "generated_at": datetime.now(timezone.utc).isoformat(),
             "computer_root": str(computer_root), "nas_root": str(nas_root),
             "computer_storage": _storage_usage(computer_root),
-            "nas_storage": nas_storage,
-            "nas_connection_status": "connected" if nas_connected else "offline",
-            "nas_metadata_status": nas_metadata_status,
-            "nas_capacity_status": nas_capacity_status,
+            "nas_storage": (
+                _storage_usage(nas_root)
+                if refresh_nas_storage or not reuse_previous_nas
+                else (previous or {}).get("nas_storage", {"available": False, "error": "NAS metadata cache is unavailable."})
+            ),
             "hash_max_mb": hash_max_mb, "counts": counts, "files": records, "directories": directories,
             "nas_scan_mode": nas_scan_mode,
             "nas_metadata_at": nas_metadata_at,
@@ -408,12 +437,7 @@ def _render_dashboard_html(snapshot: dict[str, Any]) -> str:
     payload = json.dumps(snapshot, ensure_ascii=False).replace("</", "<\\/")
     generated_at = datetime.fromisoformat(snapshot["generated_at"]).astimezone(timezone(timedelta(hours=8)))
     generated = html.escape(generated_at.date().isoformat())
-    return (
-        template.replace("__PAYLOAD__", payload)
-        .replace("__GENERATED__", generated)
-        .replace("__APP_VERSION__", html.escape(str(snapshot.get("app_version") or APP_VERSION)))
-        .replace("__TEMPLATE_VERSION__", html.escape(str(snapshot.get("template_version") or TEMPLATE_VERSION)))
-    )
+    return template.replace("__PAYLOAD__", payload).replace("__GENERATED__", generated)
 
 
 def save_location_snapshot(snapshot: dict[str, Any], output: str | Path) -> tuple[Path, Path]:

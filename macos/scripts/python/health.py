@@ -10,6 +10,7 @@ from typing import Any
 
 from path_safety import is_link_or_reparse, iter_files_no_links
 from workspace_core import WORKSPACE_LAYOUT
+from workspace_paths import layout_for, paths_for
 
 CACHE_DIRECTORY_NAMES = {".vs", "__pycache__", ".pytest_cache", "node_modules", ".venv"}
 
@@ -51,7 +52,7 @@ def workspace_health(
     if not root.is_dir() or not (root / ".workspace-os.json").is_file():
         add("CRITICAL", "WORKSPACE_UNAVAILABLE", root, "Workspace 不可用或缺少标记文件")
     else:
-        missing = [name for name in WORKSPACE_LAYOUT if not (root / name).is_dir()]
+        missing = [name for name in layout_for(root) if not (root / name).is_dir()]
         if missing:
             add("ERROR", "LAYOUT_INCOMPLETE", root, "Workspace 一级目录不完整", missing=missing)
         inbox = root / "00_Inbox" / "ToSort"
@@ -106,7 +107,7 @@ def workspace_health(
                 cache_roots=cache_roots[:20],
             )
 
-        status_path = root / "07_Admin" / "WorkspaceOS" / "backup-status.json"
+        status_path = paths_for(root).backups / "backup-status.json"
         if not status_path.is_file():
             add("WARNING", "BACKUP_STATUS_MISSING", status_path, "尚无已验证快照状态")
         else:

@@ -27,7 +27,7 @@ exit /b %WORKSPACEOS_EXIT%
 """
     open_cmd = """@echo off
 setlocal
-set "WORKSPACEOS_NEXUS=%LOCALAPPDATA%\\WorkspaceOS-Trial\\Workspace\\08_Indexes\\file-locations.html"
+set "WORKSPACEOS_NEXUS=%LOCALAPPDATA%\\WorkspaceOS-Trial\\Workspace\\09_System\\RuntimeLogs\\WorkspaceOS\\Indexes\\file-locations.html"
 if not exist "%WORKSPACEOS_NEXUS%" (
   echo Trial NEXUS not found. Run TRY-WORKSPACE-OS.cmd first.
   pause

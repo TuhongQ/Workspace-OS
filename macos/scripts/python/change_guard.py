@@ -15,8 +15,8 @@ SKIP_DIRECTORY_NAMES = {
     ".git", ".pytest_cache", ".venv", ".vs", "__pycache__", "node_modules",
 }
 SKIP_PREFIXES = {
-    "07_admin/workspaceos",
-    "08_indexes",
+    "09_system/systemlog/workspaceos",
+    "09_system/runtimelogs/workspaceos",
 }
 SUSPICIOUS_EXTENSIONS = {
     ".crypt", ".crypted", ".encrypted", ".locked", ".lockbit", ".ryk", ".ryuk", ".wncry",

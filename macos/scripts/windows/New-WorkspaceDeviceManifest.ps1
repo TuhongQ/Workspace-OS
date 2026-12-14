@@ -10,7 +10,7 @@ param(
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
 if ([string]::IsNullOrWhiteSpace($DeviceId)) { $DeviceId = 'windows-local' }
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $OutputPath = Join-Path $WorkspacePath '08_Indexes\Devices\local-device-manifest.json'
+    $OutputPath = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Devices\local-device-manifest.json'
 }
 $Arguments = @(
     'device-manifest',

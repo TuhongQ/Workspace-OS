@@ -2,7 +2,7 @@
 param(
     [string]$ComputerPath = 'D:\Workspace',
     [string]$NasPath = 'W:\',
-    [string]$OutputPath = 'D:\Workspace\08_Indexes\file-locations.html',
+    [string]$OutputPath = 'D:\Workspace\09_System\RuntimeLogs\WorkspaceOS\Indexes\file-locations.html',
     [string]$NasOutputPath = '',
     [switch]$RefreshNas
 )
@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $ComputerPath)) { throw "电脑工作区不存在：$ComputerPath" }
 if (-not (Test-Path -LiteralPath $NasPath)) { throw "NAS 工作区不可访问：$NasPath" }
 if ([string]::IsNullOrWhiteSpace($NasOutputPath)) {
-    $NasOutputPath = Join-Path $NasPath '08_Indexes\file-locations.html'
+    $NasOutputPath = Join-Path $NasPath '09_System\RuntimeLogs\WorkspaceOS\Indexes\file-locations.html'
 }
 if ($PSCmdlet.ShouldProcess($OutputPath, '更新文件位置网页快照')) {
     $Arguments = @('locations','--computer',$ComputerPath,'--nas',$NasPath,'--output',$OutputPath)

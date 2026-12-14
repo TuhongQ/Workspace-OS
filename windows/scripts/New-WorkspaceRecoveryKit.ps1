@@ -8,9 +8,9 @@ param(
 if (-not $RepositoryPath) {
     $RepositoryPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 }
-$Destination = Join-Path $WorkspacePath '06_Release\Packages'
-$Report = Join-Path $WorkspacePath '08_Indexes\Recovery\latest-recovery-kit.json'
-$Restic = Join-Path $WorkspacePath '07_Admin\WorkspaceOS\tools\restic.exe'
+$Destination = Join-Path $WorkspacePath '09_System\Backups\WorkspaceOS\Packages'
+$Report = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Recovery\latest-recovery-kit.json'
+$Restic = Join-Path $WorkspacePath '09_System\Bridge-Core\tools\restic.exe'
 $Arguments = @(
     'recovery-kit',
     '--source', $RepositoryPath,

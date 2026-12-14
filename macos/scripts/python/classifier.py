@@ -17,12 +17,12 @@ class MockAIProvider(AIClassifierProvider):
 
 
 EXTENSION_TARGETS = {
-    ".mp4": "03_Assets/Video", ".mov": "03_Assets/Video", ".mkv": "03_Assets/Video",
-    ".jpg": "03_Assets/Images", ".jpeg": "03_Assets/Images", ".png": "03_Assets/Images",
-    ".wav": "03_Assets/Audio", ".mp3": "03_Assets/Audio",
+    ".mp4": "03_Files/视频照片", ".mov": "03_Files/视频照片", ".mkv": "03_Files/视频照片",
+    ".jpg": "03_Files/视频照片", ".jpeg": "03_Files/视频照片", ".png": "03_Files/视频照片",
+    ".wav": "03_Files/视频照片", ".mp3": "03_Files/视频照片",
     ".py": "00_Inbox/ToSort", ".js": "00_Inbox/ToSort", ".cpp": "00_Inbox/ToSort",
-    ".md": "02_Knowledge/Notes", ".pdf": "02_Knowledge/Notes",
-    ".zip": "06_Release/Packages", ".dmg": "06_Release/Installers", ".exe": "06_Release/Installers",
+    ".md": "02_The-Wisdom-Playbook/22_Knowledge", ".pdf": "02_The-Wisdom-Playbook/22_Knowledge",
+    ".zip": "03_Files/工具软件", ".dmg": "03_Files/工具软件", ".exe": "03_Files/工具软件",
 }
 
 

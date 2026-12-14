@@ -5,9 +5,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Dashboard = Join-Path $WorkspacePath '08_Indexes\file-locations.html'
+$Dashboard = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\file-locations.html'
 $DashboardJson = [IO.Path]::ChangeExtension($Dashboard, '.json')
-$RecoveryLog = Join-Path $WorkspacePath '08_Indexes\Alerts\nas-publish-recovery.json'
+$RecoveryLog = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Alerts\nas-publish-recovery.json'
 
 if (-not (Test-Path -LiteralPath $Dashboard -PathType Leaf)) {
     throw "Dashboard HTML does not exist: $Dashboard"
@@ -19,7 +19,7 @@ if (-not (Test-Path -LiteralPath $NasPath -PathType Container)) {
     throw "NAS path is unavailable: $NasPath"
 }
 
-$NasIndexes = Join-Path $NasPath '08_Indexes'
+$NasIndexes = Join-Path $NasPath '09_System\RuntimeLogs\WorkspaceOS\Indexes'
 New-Item -ItemType Directory -Force -Path $NasIndexes | Out-Null
 $LocalCompressedJson = Join-Path `
     (Split-Path -Parent $DashboardJson) `

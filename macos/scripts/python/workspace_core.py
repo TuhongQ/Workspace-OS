@@ -9,21 +9,10 @@ from typing import Any
 
 from classifier import classify_file
 from path_safety import find_link_entries, iter_files_no_links
+from workspace_paths import layout_for, paths_for
 
-WORKSPACE_LAYOUT = {
-    "00_Inbox": ["Downloads", "WeChat", "Email", "AirDrop", "Mobile", "ToSort", "Quarantine"],
-    "01_Projects": ["Work", "Work/Active", "Work/Paused", "Work/Completed",
-                    "Personal", "Personal/Active", "Personal/Paused", "Personal/Completed"],
-    "02_Knowledge": ["Programming", "AI", "Automation", "Video", "NAS", "Devices", "Workflows", "Notes"],
-    "03_Assets": ["Video", "Images", "Audio", "Fonts", "Icons", "Templates", "Stock", "Brand"],
-    "04_AI": ["Prompts", "Workflows", "Agents", "Models", "Datasets", "Generated", "Conversations", "Evaluations"],
-    "05_Media": ["YouTube", "Bilibili", "Douyin", "Xiaohongshu", "Courses", "ProductDemo", "Internal"],
-    "06_Release": ["Apps", "Installers", "Documents", "Videos", "Packages", "Checksums"],
-    "07_Admin": ["Contracts", "Finance", "Licenses", "Devices", "Accounts", "Certificates", "Private"],
-    "08_Indexes": ["ProjectIndex", "AssetIndex", "ReleaseIndex", "DeviceIndex", "ArchiveIndex"],
-    "09_Templates": ["Project", "Document", "Media", "AI", "README"],
-    "99_Archive": ["Projects", "Assets", "Releases", "Legacy", "ByYear"],
-}
+from workspace_paths import MODERN_LAYOUT
+WORKSPACE_LAYOUT = MODERN_LAYOUT
 PROJECT_TEMPLATE = {"software": "SoftwareProject", "ai": "AIProject", "video": "VideoProject", "work": "WorkProject"}
 STATUS_VALUES = "INBOX / PLANNING / ACTIVE / BLOCKED / REVIEW / RELEASED / PAUSED / ARCHIVED"
 PROJECT_DIRECTORY_HELP = {
@@ -66,8 +55,9 @@ def _write_new(path: Path, content: str, dry_run: bool = False) -> bool:
 
 def init_workspace(path: str | Path, dry_run: bool = False) -> dict[str, Any]:
     root = _safe_target(path)
+    selected_layout = layout_for(root)
     operations = []
-    for top, children in WORKSPACE_LAYOUT.items():
+    for top, children in selected_layout.items():
         for folder in [root / top, *[root / top / child for child in children]]:
             operations.append({"action": "ensure-directory", "path": str(folder)})
             if not dry_run: folder.mkdir(parents=True, exist_ok=True)
@@ -84,11 +74,11 @@ def init_workspace(path: str | Path, dry_run: bool = False) -> dict[str, Any]:
                              "`00_Inbox/ToSort`。项目结束或超过保留策略后移入 `99_Archive`，不直接删除。\n")
             if _write_new(child_readme, child_content, dry_run):
                 operations.append({"action": "create-file", "path": str(child_readme)})
-    logs = root / "07_Admin" / "WorkspaceOS" / "logs"
+    logs = paths_for(root).logs
     if not dry_run: logs.mkdir(parents=True, exist_ok=True)
     _write_new(logs / "README.md", "# Workspace OS 日志\n\n保存操作计划、执行日志和回滚记录；不得写入密码、Token 或私密内容。\n", dry_run)
     marker = root / ".workspace-os.json"
-    if _write_new(marker, json.dumps({"version": "2.0.0", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
+    if _write_new(marker, json.dumps({"version": "2.2.1", "layout": "2026-modern", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
         operations.append({"action": "create-file", "path": str(marker)})
     return {"workspace": str(root), "dry_run": dry_run, "operations": operations}
 
@@ -127,10 +117,13 @@ def new_project(kind: str, name: str, workspace: str | Path, dry_run: bool = Fal
 
 
 def _log(workspace: Path, action: str, data: dict[str, Any]) -> Path:
-    folder = workspace / "07_Admin" / "WorkspaceOS" / "logs"
+    folder = paths_for(workspace).logs
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}_{action}.json"
-    target.write_text(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(), **data}, ensure_ascii=False, indent=2), encoding="utf-8")
+    target = folder / f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}_{action}.log"
+    # .log is the canonical human/machine append format for the new layout.
+    # Keep one JSON object per line so tools can stream and parse it safely.
+    record = {"timestamp": datetime.now(timezone.utc).isoformat(), "action": action, **data}
+    target.write_text(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return target
 
 

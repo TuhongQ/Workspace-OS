@@ -12,13 +12,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from path_safety import is_link_or_reparse
+from workspace_paths import paths_for
 
 DEFAULT_SCOPES = (
     "00_Inbox/Mobile",
-    "02_Knowledge",
-    "04_AI",
-    "06_Release",
-    "09_Templates",
+    "02_The-Wisdom-Playbook",
+    "03_Files",
+    "01_Projects",
 )
 SKIP_PARTS = {
     ".git",
@@ -59,8 +59,9 @@ def _normalize_scope(value: str) -> str:
     if not raw or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
         raise ValueError(f"同步作用域必须是 Workspace 内的相对路径: {value}")
     lowered_parts = {part.casefold() for part in path.parts}
-    if path.parts[0].casefold() == "08_indexes":
-        raise ValueError("08_Indexes 是设备本地派生数据，不能进入跨设备同步清单")
+    lowered = tuple(part.casefold() for part in path.parts)
+    if len(lowered) >= 2 and lowered[0] == "09_system" and lowered[1] in {"runtimelogs", "systemlog"}:
+        raise ValueError("09_System/RuntimeLogs/WorkspaceOS/Indexes 是设备本地派生数据，不能进入跨设备同步清单")
     if lowered_parts & SENSITIVE_SCOPE_PARTS:
         raise ValueError("Private、Accounts、Certificates 与 secrets 不能进入跨设备交接作用域")
     return path.as_posix()
@@ -419,7 +420,7 @@ def _handoff_report(
 
 
 def _recover_interrupted_handoffs(target_root: Path) -> tuple[int, list[dict[str, Any]]]:
-    staging_root = target_root / "08_Indexes" / "Devices" / "HandoffStaging"
+    staging_root = paths_for(target_root).indexes / "Devices" / "HandoffStaging"
     if not staging_root.is_dir():
         return 0, []
     recovered = 0
@@ -502,9 +503,9 @@ def apply_source_only_handoff(
     source_manifest = load_device_manifest(source_manifest_path)
     target_manifest = load_device_manifest(target_manifest_path)
     mode = "apply" if apply else "dry-run"
-    report_path = Path(output) if output else target_root / "08_Indexes" / "Devices" / "device-apply-status.json"
+    report_path = Path(output) if output else paths_for(target_root).indexes / "Devices" / "device-apply-status.json"
 
-    staging_root = target_root / "08_Indexes" / "Devices" / "HandoffStaging"
+    staging_root = paths_for(target_root).indexes / "Devices" / "HandoffStaging"
     pending_transactions = (
         [path for path in staging_root.iterdir() if path.is_dir()]
         if staging_root.is_dir()

@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
 
-$Output = Join-Path $WorkspacePath '08_Indexes\Security\security-audit.json'
+$Output = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\security-audit.json'
 $Arguments = @(
     'security-audit',
     '--workspace', $WorkspacePath,

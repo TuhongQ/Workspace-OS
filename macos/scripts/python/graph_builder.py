@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from path_safety import is_link_or_reparse, iter_files_no_links
+from workspace_paths import paths_for
 
 CACHE_NAMES = {".vs", "__pycache__", ".pytest_cache", "node_modules", ".venv"}
 STATE_NAMES = {"Active", "Paused", "Completed", "Sandbox"}
@@ -132,7 +133,7 @@ def build_workspace_graph(workspace: str | Path) -> dict[str, Any]:
             edge(group_id, identifier, "GROUPS")
         project_nodes.append((identifier, project_path, project_name))
 
-    vault = root / "02_Knowledge" / "ObsidianVault"
+    vault = paths_for(root).knowledge
     notes_by_stem: dict[str, str] = {}
     note_text: dict[str, str] = {}
     if vault.is_dir():
@@ -146,7 +147,7 @@ def build_workspace_graph(workspace: str | Path) -> dict[str, Any]:
             identifier = f"note:{relative}"
             text = path.read_text(encoding="utf-8", errors="replace")
             node(identifier, "note", path.stem, path=str(path), relative=relative)
-            edge("category:02_Knowledge", identifier, "CONTAINS")
+            edge("category:02_The-Wisdom-Playbook", identifier, "CONTAINS")
             notes_by_stem.setdefault(path.stem.casefold(), identifier)
             note_text[identifier] = text
         for identifier, text in note_text.items():

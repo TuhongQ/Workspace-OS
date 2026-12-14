@@ -49,7 +49,7 @@ New-Item -ItemType Directory -Force -Path $Snapshots, $OfflineNas | Out-Null
 & (Join-Path $PSScriptRoot 'Test-LatestWorkspaceSnapshot.ps1') `
     -WorkspacePath $Workspace `
     -SnapshotPath $Snapshots `
-    -Output (Join-Path $Workspace '08_Indexes\BackupVerification\latest-snapshot-verification.json') | Out-Null
+    -Output (Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\BackupVerification\latest-snapshot-verification.json') | Out-Null
 & (Join-Path $PSScriptRoot 'Audit-Workspace.ps1') -WorkspacePath $Workspace | Out-Null
 & (Join-Path $PSScriptRoot 'Update-WorkspaceControlPlane.ps1') `
     -WorkspacePath $Workspace `
@@ -58,15 +58,15 @@ New-Item -ItemType Directory -Force -Path $Snapshots, $OfflineNas | Out-Null
     -PublishRetryHours 0 `
     -PublishTimeoutSeconds 10 | Out-Null
 
-$Dashboard = Join-Path $Workspace '08_Indexes\file-locations.html'
+$Dashboard = Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\file-locations.html'
 $SecurityAudit = Get-Content -Raw -Encoding UTF8 `
-    (Join-Path $Workspace '08_Indexes\Security\security-audit.json') | ConvertFrom-Json
+    (Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\Security\security-audit.json') | ConvertFrom-Json
 $Evidence = Get-Content -Raw -Encoding UTF8 `
-    (Join-Path $Workspace '08_Indexes\Evidence\status.json') | ConvertFrom-Json
+    (Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\Evidence\status.json') | ConvertFrom-Json
 $Search = Get-Content -Raw -Encoding UTF8 `
-    (Join-Path $Workspace '08_Indexes\Search\search-status.json') | ConvertFrom-Json
+    (Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\Search\search-status.json') | ConvertFrom-Json
 $Verification = Get-Content -Raw -Encoding UTF8 `
-    (Join-Path $Workspace '08_Indexes\BackupVerification\latest-snapshot-verification.json') | ConvertFrom-Json
+    (Join-Path $Workspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\BackupVerification\latest-snapshot-verification.json') | ConvertFrom-Json
 $Result = [ordered]@{
     schema_version = '1.0'
     completed_at = [DateTime]::UtcNow.ToString('o')

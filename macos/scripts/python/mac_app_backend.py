@@ -40,6 +40,7 @@ def main() -> int:
     if not previous.exists():
         candidates = [
             Path.home() / "Library/Caches/WorkspaceOS/dashboard/file-locations.json",
+            computer / "09_System/RuntimeLogs/WorkspaceOS/Indexes/file-locations.json",
             computer / "08_Indexes/file-locations.json",
         ]
         for candidate in candidates:

@@ -9,7 +9,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
-$StatusPath = Join-Path $WorkspacePath '07_Admin\WorkspaceOS\backup-status.json'
+$StatusPath = Join-Path $WorkspacePath '09_System\Backups\WorkspaceOS\backup-status.json'
 if (-not (Test-Path -LiteralPath $StatusPath -PathType Leaf)) {
     throw "Backup status is missing: $StatusPath"
 }
@@ -23,7 +23,7 @@ $ResolvedLatest = (Resolve-Path -LiteralPath $LatestSnapshot).Path
 if (-not $ResolvedLatest.StartsWith($ResolvedSnapshotRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Latest snapshot is outside the configured snapshot root: $ResolvedLatest"
 }
-$Output = Join-Path $WorkspacePath '08_Indexes\RecoveryDrills\latest-restore-drill.json'
+$Output = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\RecoveryDrills\latest-restore-drill.json'
 Invoke-WorkspaceOSPython -Arguments @(
     'restore-drill',
     '--workspace', $WorkspacePath,

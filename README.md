@@ -9,7 +9,7 @@
 | Android | [android/](android/) | [0.5.4 APK](releases/WorkspaceOS-Nexus-Mobile-0.5.4-release.apk) | Android 8+ |
 | macOS | [macos/](macos/) | [2.0.6 SystemLog 修正版](https://github.com/TuhongQ/Workspace-OS/releases/tag/macos-2.0.6-systemlog-20261010) | Apple Silicon，macOS 13+，未 Apple 公证 |
 | iPad | [ipad/](ipad/) | [1.0.0 预览版](https://github.com/TuhongQ/Workspace-OS/releases/tag/ipad-v1.0.0-preview.1) | iPadOS 16.5+，TrollStore 安装与 NAS 授权待真机验证 |
-| Windows | [Windows 源码](windows/) | [2.2.0 安装包](https://github.com/TuhongQ/Workspace-OS/releases/tag/windows-2.2.0) | Windows x64；需要 WebView2 Runtime |
+| Windows | [Windows 源码](windows/) | [2.2.1 安装包](https://github.com/Tuhong_Q/Workspace-OS/releases/tag/windows-v2.2.1) | Windows x64；需要 WebView2 Runtime |
 
 ## 工程与构建
 

@@ -24,6 +24,7 @@ from device_sync import (
     save_json_atomic,
 )
 from path_safety import is_link_or_reparse
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
@@ -362,7 +363,7 @@ def export_device_bundle(
 
 
 def _recover_import_transactions(target_root: Path) -> tuple[int, list[dict[str, Any]]]:
-    staging_root = target_root / "08_Indexes" / "Devices" / "BundleStaging"
+    staging_root = paths_for(target_root).indexes / "Devices" / "BundleStaging"
     if not staging_root.is_dir():
         return 0, []
     recovered = 0
@@ -421,7 +422,7 @@ def import_device_bundle(
     report_path = (
         Path(output)
         if output
-        else target_root / "08_Indexes" / "Devices" / "device-bundle-import.json"
+        else paths_for(target_root).indexes / "Devices" / "device-bundle-import.json"
     )
     verification = verify_device_bundle(archive_path)
     base_report = {
@@ -444,7 +445,7 @@ def import_device_bundle(
     bundle_manifest, source_manifest, prefix, _, _ = _verify_bundle_data(archive_path)
     scopes = source_manifest["scopes"]
     max_file_mb = int(source_manifest.get("max_file_mb") or 512)
-    staging_root = target_root / "08_Indexes" / "Devices" / "BundleStaging"
+    staging_root = paths_for(target_root).indexes / "Devices" / "BundleStaging"
     pending_transactions = (
         [path for path in staging_root.iterdir() if path.is_dir()]
         if staging_root.is_dir()

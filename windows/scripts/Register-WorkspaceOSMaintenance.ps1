@@ -3,7 +3,10 @@ param(
     [string]$WorkspacePath = 'D:\Workspace',
     [string]$SnapshotPath = 'D:\WorkspaceSnapshots',
     [string]$NasPath = 'W:\',
-    [switch]$Replace
+    [switch]$Replace,
+    [switch]$EnableHubSync,
+    [switch]$HubSyncOnly,
+    [string]$HubSyncAt = '08:30'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -98,6 +101,23 @@ $Definitions = @(
         Description = 'Workspace OS daily search, graph, health, and alert control-plane refresh.'
     }
 )
+
+$HubSyncDefinition = @{
+    Name = 'WorkspaceOS-HubIndexSync'
+    Script = Join-Path $ScriptRoot 'Sync-WorkspaceHubIndex.ps1'
+    Arguments = @('-Workspace', $WorkspacePath)
+    Trigger = @(
+        (New-ScheduledTaskTrigger -Daily -At $HubSyncAt),
+        (New-ScheduledTaskTrigger -AtLogOn)
+    )
+    Description = 'Workspace OS distributed hub metadata index push (read-only scan, no file modification).'
+    AllowOnBattery = $true
+}
+if ($HubSyncOnly) {
+    $Definitions = @($HubSyncDefinition)
+} elseif ($EnableHubSync) {
+    $Definitions += $HubSyncDefinition
+}
 
 $Existing = @($Definitions | Where-Object { Get-ScheduledTask -TaskName $_.Name -ErrorAction SilentlyContinue })
 if ($Existing.Count -and -not $Replace) {

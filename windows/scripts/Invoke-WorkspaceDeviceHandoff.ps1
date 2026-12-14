@@ -13,7 +13,7 @@ param(
 
 . (Join-Path $PSScriptRoot 'WorkspaceOS.Common.ps1')
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $OutputPath = Join-Path $TargetWorkspace '08_Indexes\Devices\device-apply-status.json'
+    $OutputPath = Join-Path $TargetWorkspace '09_System\RuntimeLogs\WorkspaceOS\Indexes\Devices\device-apply-status.json'
 }
 $Arguments = @(
     'device-apply',

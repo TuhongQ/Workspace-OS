@@ -9,6 +9,7 @@ from typing import Any
 
 from duplicate_finder import find_duplicates
 from path_safety import iter_files_no_links, iter_paths_no_links
+from workspace_paths import paths_for
 from version_detector import parse_version
 
 FORBIDDEN = re.compile(
@@ -79,7 +80,7 @@ def audit_workspace(root: str | Path, inbox_warning_count: int = 50, large_mb: i
                 if (datetime.now().timestamp() - newest) / 86400 > archive_after_days:
                     add("WARNING", "LONG_INACTIVE", path, f"项目超过 {archive_after_days} 天未更新且尚未归档")
             continue
-        is_system_log = "WorkspaceOS" in path.parts and "logs" in path.parts
+        is_system_log = "SystemLog" in path.parts and "WorkspaceOS" in path.parts
         if not is_system_log and FORBIDDEN.search(path.stem):
             add("WARNING", "FORBIDDEN_NAME", path, "文件名包含禁止使用的模糊版本词")
         parsed = parse_version(path)
@@ -87,7 +88,8 @@ def audit_workspace(root: str | Path, inbox_warning_count: int = 50, large_mb: i
             identity = VERSION_REPLACER.sub("", path.stem).lower()
             formal_groups.setdefault(identity, []).append(path)
         parts_lower = {part.lower() for part in path.parts}
-        if ({"cache", "caches", "proxies"} & parts_lower) and ({"06_release", "release"} & parts_lower):
+        normalized_parts = "/".join(part.lower() for part in path.relative_to(base).parts)
+        if ({"cache", "caches", "proxies"} & parts_lower) and normalized_parts.startswith("03_files/工具软件"):
             add("ERROR", "CACHE_IN_FORMAL", path, "缓存或代理文件误存入正式发布范围")
         try:
             if path.stat().st_size > large_mb * 1024 * 1024 and path.suffix.lower() in TEMP_SUFFIXES:
@@ -102,7 +104,7 @@ def audit_workspace(root: str | Path, inbox_warning_count: int = 50, large_mb: i
         and p.is_dir()
         and not ({part.lower() for part in p.parts} & SKIP_DIRECTORY_NAMES)
     ]:
-        if not ((release.parent / "STATUS.md").exists() or "06_Release" in release.parts):
+        if not ((release.parent / "STATUS.md").exists() or "99_Archive" in release.parts):
             continue
         payload = [
             p for p in iter_files_no_links(release)
@@ -119,7 +121,7 @@ def audit_workspace(root: str | Path, inbox_warning_count: int = 50, large_mb: i
     for paths in formal_groups.values():
         if len(paths) > 1:
             add("WARNING", "MULTIPLE_FINAL", paths[0], f"发现 {len(paths)} 个疑似同一内容的正式/批准版本")
-    backup_marker = base / "07_Admin" / "WorkspaceOS" / "backup-status.json"
+    backup_marker = paths_for(base).backups / "backup-status.json"
     if not backup_marker.exists():
         add("INFO", "BACKUP_UNVERIFIED", backup_marker, "未发现备份状态标记；请按 NAS/备份系统实际结果更新")
     if check_duplicates:

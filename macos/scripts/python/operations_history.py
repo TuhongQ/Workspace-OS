@@ -9,6 +9,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from workspace_paths import paths_for
 
 SCHEMA_VERSION = "1.0"
 GENESIS_HASH = "0" * 64
@@ -71,7 +72,7 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> Path:
 
 
 def operations_paths(workspace: str | Path) -> tuple[Path, Path, Path, Path]:
-    root = Path(workspace).expanduser().resolve() / "08_Indexes" / "Operations"
+    root = paths_for(workspace).indexes / "Operations"
     return (
         root / "records",
         root / "head.json",
@@ -81,7 +82,7 @@ def operations_paths(workspace: str | Path) -> tuple[Path, Path, Path, Path]:
 
 
 def _current_signals(root: Path) -> tuple[dict[str, bool], dict[str, int]]:
-    indexes = root / "08_Indexes"
+    indexes = paths_for(root).indexes
     search = _read_object(indexes / "Search" / "search-status.json")
     recovery = _read_object(indexes / "Recovery" / "recovery-readiness.json")
     maintenance = _read_object(indexes / "Health" / "maintenance-audit.json")

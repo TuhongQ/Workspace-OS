@@ -141,7 +141,7 @@ $Report = [ordered]@{
     tasks = @($Records)
 }
 
-$Output = Join-Path $WorkspacePath '08_Indexes\Health\scheduled-tasks.json'
+$Output = Join-Path $WorkspacePath '09_System\RuntimeLogs\WorkspaceOS\Indexes\Health\scheduled-tasks.json'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Output) | Out-Null
 $Report | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 -LiteralPath $Output
 $Report
