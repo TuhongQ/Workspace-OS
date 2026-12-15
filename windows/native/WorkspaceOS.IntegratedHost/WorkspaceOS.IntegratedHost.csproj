@@ -10,7 +10,7 @@
     <AssemblyName>WorkspaceOS</AssemblyName>
     <RootNamespace>WorkspaceOS.IntegratedHost</RootNamespace>
     <ApplicationIcon>Nexus.ico</ApplicationIcon>
-    <Version>2.2.2</Version>
+    <Version>2.2.3</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

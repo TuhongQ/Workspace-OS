@@ -23,7 +23,7 @@ using IOPath = System.IO.Path;
 namespace WorkspaceOS.IntegratedHost;
 
 public partial class MainWindow : Window {
- const string AppVersion = "2.2.2";
+ const string AppVersion = "2.2.3";
  const int DwmwaUseImmersiveDarkMode = 20;
  const int DwmwaCaptionColor = 35;
  const int DwmwaTextColor = 36;
@@ -75,6 +75,7 @@ public partial class MainWindow : Window {
   public const string ChevronLeft = "M15 6L9 12L15 18";
   public const string Clock = "M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 8V12.2L15 14";
   public const string Copy = "M9 5H17.5A1.5 1.5 0 0 1 19 6.5V15A1.5 1.5 0 0 1 17.5 16.5H9A1.5 1.5 0 0 1 7.5 15V6.5A1.5 1.5 0 0 1 9 5Z M6 9H5.5A1.5 1.5 0 0 0 4 10.5V18A1.5 1.5 0 0 0 5.5 19.5H13A1.5 1.5 0 0 0 14.5 18V17";
+  public const string Refresh = "M20 11A8 8 0 1 0 17.6 16.7 M20 5V11H14";
  }
 
  sealed record ToolItem(string Name, string IconData, string Description);
@@ -107,9 +108,11 @@ public partial class MainWindow : Window {
  string lastResultOutput = "";
  bool lastResultOk = true;
  string? topStatusOverride;
+ string hubPendingView = "workspace";
 
  Button? pushIndexButton;
  Button? hubSettingsTopButton;
+ Button? refreshViewButton;
 
  readonly System.Windows.Threading.DispatcherTimer heartbeat = new() { Interval = TimeSpan.FromSeconds(5) };
 
@@ -263,12 +266,17 @@ public partial class MainWindow : Window {
     e.Handled = true;
     return;
    }
+   if (e.Key == Key.F5 && selectedSection is 0 or 1) {
+    e.Handled = true;
+    await RefreshActiveSectionAsync();
+    return;
+   }
    if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
    switch (e.Key) {
     case Key.D1: e.Handled = true; await NavigateToFilesAsync(); break;
     case Key.D2: e.Handled = true; await OpenHubTabAsync(); break;
     case Key.D3: e.Handled = true; ShowSection(2); break;
-    case Key.R: e.Handled = true; await TriggerDashboardRefreshAsync(); break;
+    case Key.R: e.Handled = true; await RefreshActiveSectionAsync(); break;
     case Key.U: e.Handled = true; await RunHubPushFlowAsync(previewOnly: false); break;
     case Key.OemComma: e.Handled = true; await OpenWorkspaceSettingsDialogAsync(); break;
     case Key.K:
@@ -362,6 +370,10 @@ public partial class MainWindow : Window {
   TopShortcutsPanel.Children.Add(MakeIconShortcut(Icons.Folder, "打开本地工作区", () => OpenFolderInExplorer(workspacePath, "本地工作区不可访问，请先在工作区设置中检查目录。")));
   TopShortcutsPanel.Children.Add(MakeIconShortcut(Icons.Drive, "打开 NAS 目录", () => OpenFolderInExplorer(nasPath, "NAS 目录暂不可访问，请先点击「连接 NAS」或在设置中核对路径。")));
   TopShortcutsPanel.Children.Add(MakeIconShortcut(Icons.Globe, "连接 NAS", ConnectNas));
+
+  refreshViewButton = MakeIconShortcut(Icons.Refresh, "强制刷新当前页面（忽略缓存 · F5 / Ctrl+R）", async () => await RefreshActiveSectionAsync());
+  refreshViewButton.Visibility = Visibility.Collapsed;
+  TopShortcutsPanel.Children.Add(refreshViewButton);
 
   TopShortcutsPanel.Children.Add(new Border {
    Width = 1, Height = 22, Background = BorderSubtle, Margin = new Thickness(4, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center
@@ -662,6 +674,13 @@ public partial class MainWindow : Window {
   hubBrowser.Visibility = section == 1 ? Visibility.Visible : Visibility.Collapsed;
   ControlCenterRoot.Visibility = section == 2 ? Visibility.Visible : Visibility.Collapsed;
 
+  if (refreshViewButton != null) {
+   refreshViewButton.Visibility = section is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
+   refreshViewButton.ToolTip = section == 1
+    ? "强制刷新分布式中心（清除缓存 · F5 / Ctrl+R）"
+    : "刷新目录与看板（F5 / Ctrl+R）";
+  }
+
   foreach (var kv in navTabs) {
    bool active = kv.Key == section;
    kv.Value.Btn.Background = active ? AccentMint : BgPanel;
@@ -893,6 +912,10 @@ public partial class MainWindow : Window {
     var env = await EnsureWebEnvAsync();
     await hubBrowser.EnsureCoreWebView2Async(env);
     var cw = hubBrowser.CoreWebView2!;
+    try {
+     await cw.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+     await cw.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled", "{\"cacheDisabled\":true}");
+    } catch { }
     cw.NavigationStarting += (_, e) => {
      var uri = e.Uri ?? "";
      if (uri == "about:blank") return;
@@ -912,17 +935,57 @@ public partial class MainWindow : Window {
      if (!e.IsSuccess || hubOrigin == null) return;
      var cur = cw.Source ?? "";
      if (cur.StartsWith(hubOrigin, StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(cur, UriKind.Absolute, out var cu) && (cu.AbsolutePath == "/" || string.IsNullOrEmpty(cu.AbsolutePath))) {
-      try { await cw.ExecuteScriptAsync("(function(){var b=document.querySelector('[data-view=\"workspace\"]');if(b&&!b.classList.contains('active'))b.click();})();"); } catch { }
+      var targetView = string.IsNullOrWhiteSpace(hubPendingView) ? "workspace" : hubPendingView;
+      var safeView = Regex.IsMatch(targetView, "^[a-zA-Z0-9_-]+$") ? targetView : "workspace";
+      try { await cw.ExecuteScriptAsync($"(function(){{var b=document.querySelector('[data-view=\"{safeView}\"]');if(b&&!b.classList.contains('active'))b.click();}})();"); } catch { }
      }
     };
     cw.Settings.IsStatusBarEnabled = false;
    }
    if (hubBrowser.Source == null || !string.Equals(hubBrowser.Source.GetLeftPart(UriPartial.Authority), hubOrigin, StringComparison.OrdinalIgnoreCase)) {
+    hubPendingView = "workspace";
     hubBrowser.Source = targetUri;
    }
    ShowSection(1);
   } catch (Exception ex) {
    ShowDarkAlert("分布式中心加载失败", "无法打开 LAN NAS Hub 页面，请检查中心地址和网络连接。", ex.Message);
+  }
+ }
+
+ async Task RefreshActiveSectionAsync() {
+  if (selectedSection == 1) {
+   await HardRefreshHubAsync();
+  } else if (selectedSection == 0) {
+   await TriggerDashboardRefreshAsync();
+  }
+ }
+
+ async Task HardRefreshHubAsync() {
+  if (hubBrowser.CoreWebView2 == null) {
+   await OpenHubTabAsync();
+   return;
+  }
+  try {
+   SetTopStatus("正在强制刷新分布式中心…", activeDot: true);
+   // Preserve whichever Hub sub-view the user is currently on (e.g. sync, workspace, memory)
+   try {
+    var raw = await hubBrowser.CoreWebView2.ExecuteScriptAsync("(function(){var el=document.querySelector('.nav-item.active, .mobile-nav-item.active');return el&&el.dataset?el.dataset.view:'';})();");
+    var parsed = JsonSerializer.Deserialize<string>(raw);
+    if (!string.IsNullOrWhiteSpace(parsed)) hubPendingView = parsed;
+   } catch { }
+
+   try {
+    await hubBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
+    await hubBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled", "{\"cacheDisabled\":true}");
+    await hubBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.reload", "{\"ignoreCache\":true}");
+   } catch {
+    hubBrowser.Reload();
+   }
+   await Task.Delay(1400);
+   SetTopStatus(null);
+  } catch (Exception ex) {
+   SetTopStatus("刷新分布式中心失败", warning: true);
+   ShowDarkAlert("刷新失败", "未能重新加载分布式中心页面。", ex.Message);
   }
  }
 
