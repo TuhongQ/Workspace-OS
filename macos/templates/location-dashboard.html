@@ -135,7 +135,7 @@
     .table-wrap{overflow:auto;max-height:66vh}
     table{width:100%;border-collapse:collapse;min-width:980px}
     th,td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-    th{font-size:11.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.03em;background:var(--surface);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line-strong)}
+    th{font-size:11.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.03em;background:var(--surface);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line-strong);white-space:nowrap}
     tbody tr{transition:background .12s ease}
     tbody tr:hover{background:rgba(255,255,255,.025)}
     tbody tr:last-child td{border-bottom:0}
@@ -231,7 +231,7 @@
     }
     :root{--bg:#0c1119;--panel:#151d29;--surface:#111824;--muted:#a2b1c5;--accent:#63e2c2;--accent2:#82bdff;--radius:16px}
     [hidden],#sync-refresh{display:none!important}
-    body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:radial-gradient(ellipse at 75% 0,#132a35,transparent 52%),var(--bg);background-attachment:fixed;padding-left:64px;transition:padding .2s}
+    body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI Variable","Segoe UI","Microsoft YaHei UI",sans-serif;background:radial-gradient(ellipse at 75% 0,#132a35,transparent 52%),var(--bg);background-attachment:fixed;padding-left:64px;transition:padding .2s}
     .rail{position:fixed;inset:0 auto 0 0;width:64px;padding:16px 10px;z-index:60;background:#111a26eb;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-right:1px solid var(--line);overflow:hidden auto;transition:width .2s}
     .rail:is(:hover,:has(:focus-visible)),body.pinned .rail{width:188px;box-shadow:12px 0 32px #030a1226}
     @media(min-width:1050px){body.pinned{padding-left:188px}}
@@ -258,14 +258,18 @@
     @media(max-width:1000px){.storage{padding:14px;gap:12px}.capacity strong{font-size:16px}.top{gap:8px}.storage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:720px){.storage-grid{grid-template-columns:1fr}}
     @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+    ::-webkit-scrollbar{width:8px;height:8px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:#27364b;border-radius:999px}
+    ::-webkit-scrollbar-thumb:hover{background:#3e5474}
   </style>
 </head>
 <body><main>
   <header class="top">
     <div class="brand-lockup">
       <svg class="nexus-logo" viewBox="0 0 72 72" role="img" aria-label="NEXUS 标志">
-        <defs><linearGradient id="nexus-logo-gradient" x1="8" y1="8" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#6366F1"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs>
-        <path d="M36 4 64 20v32L36 68 8 52V20Z" fill="rgba(99,102,241,.10)" stroke="url(#nexus-logo-gradient)" stroke-width="2.5"/>
+        <defs><linearGradient id="nexus-logo-gradient" x1="8" y1="8" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#63E2C2"/><stop offset="1" stop-color="#6BA8FF"/></linearGradient></defs>
+        <path d="M36 4 64 20v32L36 68 8 52V20Z" fill="rgba(99,226,194,.09)" stroke="url(#nexus-logo-gradient)" stroke-width="2.5"/>
         <path d="M22 49V23l28 26V23" fill="none" stroke="url(#nexus-logo-gradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <div>
@@ -516,8 +520,8 @@
 
     function copyButton(path){return path?`<button class="btn" type="button" data-copy="${esc(path)}">复制路径</button>`:''}
     function openButton(side,relative,label){if(label===undefined){label=relative;const href=side;if(!href)return '';return syncSupported?`<button class="btn" type="button" data-open-path="${esc(href)}">${label}</button>`:`<a class="btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`}if(!relative)return '';return syncSupported?`<button class="btn" type="button" data-open-folder="${esc(side)}" data-open-relative="${esc(relative)}">${label}</button>`:''}
-    async function openFolder(side,relative){if(!syncSupported){syncToast('请从控制中心打开后使用Finder打开功能');return}try{const response=await fetch(`/api/open-folder?side=${encodeURIComponent(side)}&relative=${encodeURIComponent(relative)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在Finder打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
-    async function openFolderPath(path){try{const response=await fetch(`/api/open-folder-path?path=${encodeURIComponent(path)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在Finder打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
+    async function openFolder(side,relative){const fm=isWindows?'资源管理器':'Finder';if(!syncSupported){syncToast(`请从控制中心打开后使用${fm}打开功能`);return}try{const response=await fetch(`/api/open-folder?side=${encodeURIComponent(side)}&relative=${encodeURIComponent(relative)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在${fm}打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
+    async function openFolderPath(path){const fm=isWindows?'资源管理器':'Finder';try{const response=await fetch(`/api/open-folder-path?path=${encodeURIComponent(path)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在${fm}打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
     document.addEventListener('click',e=>{const folder=e.target.closest('[data-open-folder]');if(folder){e.preventDefault();e.stopPropagation();openFolder(folder.dataset.openFolder,folder.dataset.openRelative);return}const path=e.target.closest('[data-open-path]');if(path){e.preventDefault();e.stopPropagation();openFolderPath(path.dataset.openPath);return}const legacy=e.target.closest('a[href^="file:"]');if(legacy){e.preventDefault();e.stopPropagation();openFolderPath(legacy.getAttribute('href'))}});
 
     function syncCandidate(f){return !!(f.computer||f.nas)}
@@ -698,6 +702,7 @@
     setInterval(restoreSyncJobs,3000);
     setInterval(maintainSyncStatus,1000);
     refreshStorage();
+    if(syncSupported&&(DATA.nas_scan_mode==='cache-miss'||(DATA.files.length===0&&DATA.directories.length===0)))refreshDirectories({live:true});
     function checkCapacity(){if(syncSupported&&!document.hidden&&!refreshBusy)refreshStorage()}
     setInterval(checkCapacity,15000);
     document.addEventListener('visibilitychange',checkCapacity);
