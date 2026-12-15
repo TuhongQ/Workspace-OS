@@ -37,6 +37,8 @@ private struct Surface: ButtonStyle {
 
 final class NavigationState: ObservableObject {
     @Published var selectedSegment = 0
+    @Published var hubLoading = false
+    @Published var hubPageStatus = ""
     @Published var message = "正在启动…"
     @Published var busy = false
 }
@@ -65,11 +67,27 @@ private struct MainBar: View {
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                 }
                 Spacer(minLength: 4)
+                let hub = model.selectedSegment == 1
+                let info = hub ? model.hubPageStatus : model.message
                 if proxy.size.width > 975 {
-                    Text(model.message).font(.system(size: 12)).foregroundStyle(Ink.muted)
-                        .lineLimit(1).truncationMode(.middle).help(model.message).padding(.trailing, 6)
+                    Text(info).font(.system(size: 12)).foregroundStyle(Ink.muted)
+                        .lineLimit(1).truncationMode(.middle).help(info).padding(.trailing, 6)
                 }
-                ForEach(shortcuts.indices, id: \.self) { i in
+                if hub {
+                    Button { action(9) } label: {
+                        HStack(spacing: 7) {
+                            if model.hubLoading {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.clockwise").font(.system(size: 15, weight: .semibold))
+                            }
+                            Text(model.hubLoading ? "刷新中…" : "刷新页面").font(.system(size: 13, weight: .semibold))
+                        }.foregroundStyle(Ink.blue).frame(width: 110, height: 36)
+                    }.buttonStyle(Surface(color: Ink.blue.opacity(0.12)))
+                        .help("从服务器重新加载分布式中心（⌘R），不推送索引")
+                        .disabled(model.hubLoading)
+                }
+                ForEach(Array(shortcuts.indices.dropFirst(hub ? 3 : 0)), id: \.self) { i in
                     if i == 3 { Divider().frame(height: 24).padding(.horizontal, 2) }
                     Button { action(i+3) } label: {
                         HStack(spacing: 6) {
@@ -245,6 +263,16 @@ private struct CenterView: View {
     }
 }
 
+func sameHub(_ url: URL, _ origin: URL) -> Bool {
+    url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port
+}
+
+func hubPageRequest(_ target: URL) -> URLRequest {
+    var request = URLRequest(url: target, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+    request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+    return request
+}
+
 private final class HubTestAction: NSObject {
     let perform: () -> Void
     init(_ perform: @escaping () -> Void) { self.perform = perform }
@@ -258,6 +286,8 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     var web: WKWebView!
     var hubWeb: WKWebView?
     var hubOrigin: URL?
+    var hubLoadID = UUID()
+    var hubNavigation: WKNavigation?
     let sections = NavigationState()
     var backend: Process?
     var readyTimer: Timer?
@@ -271,7 +301,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     let center = CenterState()
     var centerView: NSView?
     var hubBusy = false
-    var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1.2" }
+    var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.1.3" }
     var computer: String { settings["workspace_path"] ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Workspace").path }
     var nas: String { settings["nas_path"] ?? "/Volumes/Workspace" }
     var root: URL { Bundle.main.resourceURL!.appendingPathComponent("WorkspaceOS") }
@@ -295,7 +325,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let toolsItem = NSMenuItem(); main.addItem(toolsItem)
         let toolsMenu = NSMenu(title: "Workspace"); toolsItem.submenu = toolsMenu
-        toolsMenu.addItem(withTitle: "更新 NEXUS", action: #selector(refresh), keyEquivalent: "r")
+        toolsMenu.addItem(withTitle: "刷新当前页面", action: #selector(refresh), keyEquivalent: "r")
         toolsMenu.addItem(withTitle: "连接 NAS（SMB）", action: #selector(connectNAS), keyEquivalent: "k")
         toolsMenu.addItem(withTitle: "QuickConnect 网页访问", action: #selector(quickConnect), keyEquivalent: "")
         let hubMenu = NSMenu(title: "Hub")
@@ -341,6 +371,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
             case 6: self.pushHubIndex()
             case 7: self.hubSettings()
             case 8: self.preferences()
+            case 9: self.refresh()
             default: break
             }
         })
@@ -444,6 +475,10 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
     @objc func retry() { whenIdle { self.startBackend() } }
     @objc func refresh() {
+        if sections.selectedSegment == 1 {
+            reloadHubPage()
+            return
+        }
         showLocalView()
         guard baseURL != nil else { alert("服务尚未就绪", "请先等待启动完成。"); return }
         web.evaluateJavaScript("void refreshDirectories()") { [weak self] _, error in
@@ -754,6 +789,10 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         if clearToken { arguments.append("--clear-token") }
         else if !secret.isEmpty { arguments.append("--token-stdin") }
         runHub(arguments, token: clearToken || secret.isEmpty ? nil : secret) { [weak self] _ in
+            if changedAddress, self?.sections.selectedSegment == 1, let url = self?.hubURL(value) {
+                self?.hubOrigin = url
+                self?.reloadHubPage(home: true)
+            }
             self?.alert("Hub 设置已保存", "可在 Workspace 菜单预览并推送索引。")
         }
     }
@@ -766,6 +805,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
 
     func switchSection() {
+        if sections.selectedSegment == 1 { reloadHubPage(); return }
         runHub(["hub-config"]) { [weak self] config in
             guard let self else { return }
             guard let url = self.hubURL(config.hub_url ?? "") else {
@@ -791,11 +831,79 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
             self.sections.selectedSegment = 1
             self.web.isHidden = true
             self.hubWeb?.isHidden = false
-            if self.hubOrigin != url || self.hubWeb?.url == nil {
-                self.hubOrigin = url
-                self.hubWeb?.load(URLRequest(url: url))
-            }
+            let changed = self.hubOrigin != url
+            self.hubOrigin = url
+            self.reloadHubPage(home: changed)
         }
+    }
+
+    // Reload only the Hub document. Do not call the local scanner or push an index.
+    func reloadHubPage(home: Bool = false) {
+        guard let browser = hubWeb, let origin = hubOrigin,
+              home || !sections.hubLoading else { return }
+        let id = UUID()
+        hubLoadID = id
+        hubNavigation = nil
+        browser.stopLoading()
+        sections.hubLoading = true
+        sections.hubPageStatus = "正在从服务器加载…"
+        let target = home ? origin : (browser.url.flatMap { sameHub($0, origin) ? $0 : nil } ?? origin)
+        let store = browser.configuration.websiteDataStore
+        // Evict stale CSS and JavaScript for this host, retaining cookies and local storage.
+        let types: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
+        let load = { [weak self, weak browser] in
+            guard let self, let browser, self.hubLoadID == id else { return }
+            self.hubNavigation = browser.load(hubPageRequest(target))
+            if self.hubNavigation == nil { self.hubFailure("无法开始加载页面。") }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self, self.hubLoadID == id, self.sections.hubLoading else { return }
+            self.hubNavigation = nil
+            self.hubWeb?.stopLoading()
+            self.hubFailure("服务器响应超时。")
+        }
+        store.fetchDataRecords(ofTypes: types) { records in
+            let matches = records.filter { $0.displayName.lowercased() == origin.host?.lowercased() }
+            if matches.isEmpty { load() }
+            else { store.removeData(ofTypes: types, for: matches, completionHandler: load) }
+        }
+    }
+
+    func hubFailure(_ reason: String) {
+        hubLoadID = UUID()
+        hubNavigation = nil
+        sections.hubLoading = false
+        sections.hubPageStatus = "刷新失败 · 请重试"
+        if sections.selectedSegment == 1 {
+            alert("分布式中心刷新失败", reason + "\n请检查 Hub 地址与网络，再点击“刷新页面”重试。")
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if webView === hubWeb, response.isForMainFrame,
+           let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
+            hubNavigation = nil
+            decisionHandler(.cancel)
+            hubFailure("HTTP \(http.statusCode) · \(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))")
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === hubWeb, navigation === hubNavigation else { return }
+        hubNavigation = nil
+        sections.hubLoading = false
+        sections.hubPageStatus = "页面已刷新 · " + Date().formatted(date: .omitted, time: .standard)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if webView === hubWeb, let current = hubNavigation, navigation === current { hubFailure(error.localizedDescription) }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if webView === hubWeb { hubFailure("网页进程已停止。") }
     }
 
     @objc func showMembers() {
@@ -1096,8 +1204,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if webView === hubWeb {
-            guard let origin = hubOrigin, url.scheme == origin.scheme, url.host == origin.host,
-                  url.port == origin.port else {
+            guard let origin = hubOrigin, sameHub(url, origin) else {
                 if action.navigationType == .linkActivated && ["https", "http"].contains(url.scheme ?? "") {
                     NSWorkspace.shared.open(url)
                 }
@@ -1119,10 +1226,7 @@ final class WorkspaceApp: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if webView === hubWeb {
-            hubOrigin = nil
-            guard sections.selectedSegment == 1 else { return }
-            showLocalView()
-            alert("分布式中心加载失败", error.localizedDescription)
+            if let current = hubNavigation, navigation === current { hubFailure(error.localizedDescription) }
             return
         }
         sections.message = "页面加载失败 · 可重新启动本地服务"

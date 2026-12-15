@@ -371,7 +371,7 @@ class WorkspaceOSTest(unittest.TestCase):
         self.assertEqual(directory_states["01_Projects/Work/Active"], (True, True))
         output, data = save_location_snapshot(snapshot, Path(self.temp.name) / "locations.html")
         dashboard = output.read_text(encoding="utf-8")
-        self.assertIn("NEXUS | Workspace OS 2.1.2", dashboard)
+        self.assertIn("NEXUS | Workspace OS 2.1.3", dashboard)
         self.assertIn("数字资产中枢", dashboard)
         self.assertIn('class="nexus-logo"', dashboard)
         self.assertRegex(dashboard, r"快照更新于 <span id=\"generated-at\">\d{4}-\d{2}-\d{2}</span>")

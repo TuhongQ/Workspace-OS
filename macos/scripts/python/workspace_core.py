@@ -78,7 +78,7 @@ def init_workspace(path: str | Path, dry_run: bool = False, *, modern: bool = Fa
     if not dry_run: logs.mkdir(parents=True, exist_ok=True)
     _write_new(logs / "README.md", "# Workspace OS 日志\n\n保存操作计划、执行日志和回滚记录；不得写入密码、Token 或私密内容。\n", dry_run)
     marker = root / ".workspace-os.json"
-    if _write_new(marker, json.dumps({"version": "2.1.2", "layout": "2026-modern" if selected_layout is MODERN_LAYOUT else "legacy", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
+    if _write_new(marker, json.dumps({"version": "2.1.3", "layout": "2026-modern" if selected_layout is MODERN_LAYOUT else "legacy", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
         operations.append({"action": "create-file", "path": str(marker)})
     return {"workspace": str(root), "dry_run": dry_run, "operations": operations}
 

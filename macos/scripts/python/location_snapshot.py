@@ -274,7 +274,7 @@ def build_location_snapshot(
         / "OperationsDrills"
         / "latest-operations-history-drill.json"
     )
-    return {"schema_version": "2.8", "app_version": "2.1.2", "generated_at": datetime.now(timezone.utc).isoformat(),
+    return {"schema_version": "2.8", "app_version": "2.1.3", "generated_at": datetime.now(timezone.utc).isoformat(),
             "knowledge_path": str(paths_for(computer_root).knowledge),
             "log_path": str(paths_for(computer_root).logs),
             "computer_root": str(computer_root), "nas_root": str(nas_root),
