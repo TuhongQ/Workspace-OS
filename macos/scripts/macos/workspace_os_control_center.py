@@ -232,6 +232,13 @@ class WorkspaceOSApp(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.close_app)
         self._build_style()
         self._build_ui()
+        menu = tk.Menu(self)
+        hub_menu = tk.Menu(menu, tearoff=False)
+        hub_menu.add_command(label="Hub 联邦设置…", command=self.configure_hub)
+        hub_menu.add_command(label="立即推送索引…", command=self.push_hub_index)
+        hub_menu.add_command(label="在浏览器打开分布式中心", command=self.open_hub)
+        menu.add_cascade(label="Hub 联邦", menu=hub_menu)
+        self.configure(menu=menu)
         self.log("控制中心已准备就绪。")
         self.log(f"NAS：{self.nas_path.get()}")
         if self.migrated_nas_url:
@@ -271,6 +278,10 @@ class WorkspaceOSApp(tk.Tk):
         """Return a working backend command in portable and PyInstaller builds."""
         environment = os.environ.copy()
         environment["WORKSPACE_OS_ROOT"] = str(ROOT)
+        if kind == "cli" and args and args[0].startswith("hub-"):
+            for python in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
+                if os.access(python, os.X_OK):
+                    return [python, "-B", str(CLI), *args], environment
         if getattr(sys, "frozen", False):
             if not FROZEN_HELPER.is_file():
                 raise FileNotFoundError(f"独立版后端助手不存在：{FROZEN_HELPER}")
@@ -473,7 +484,10 @@ class WorkspaceOSApp(tk.Tk):
         return self.index_file("Search/workspace-search.db")
 
     def index_file(self, name: str) -> Path:
-        return Path(self.workspace.get()).expanduser() / "08_Indexes" / name
+        root = Path(self.workspace.get()).expanduser()
+        if (root / "02_The-Wisdom-Playbook").is_dir() and (root / "09_System").is_dir():
+            return root / "09_System/RuntimeLogs/WorkspaceOS/Indexes" / name
+        return root / "08_Indexes" / name
 
     def search_db_for_read(self) -> Path:
         """Prefer the canonical index while preserving access to a legacy Mac index."""
@@ -599,7 +613,11 @@ class WorkspaceOSApp(tk.Tk):
         self.log_box.see("end")
         self.log_box.configure(state="disabled")
 
-    def run_cli(self, title: str, args: list[str], on_complete: Callable[[str], None] | None = None) -> None:
+    def run_cli(self, title: str, args: list[str], on_complete: Callable[[str], None] | None = None,
+                *, stdin_value: str | None = None, show_output: bool = True) -> None:
+        if not show_output and self.busy_count:
+            messagebox.showinfo("Workspace OS", "请等待当前操作完成。", parent=self)
+            return
         self.save_settings()
         self.set_busy(True)
         self.log(f"开始：{title}")
@@ -610,19 +628,20 @@ class WorkspaceOSApp(tk.Tk):
                 command, environment = self.backend_command("cli", args)
                 process = subprocess.Popen(
                     command, cwd=ROOT, env=environment,
+                    stdin=subprocess.PIPE if stdin_value is not None else None,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     text=True, encoding="utf-8", errors="replace",
                 )
                 with self.child_process_lock:
                     self.child_processes.add(process)
-                stdout, stderr = process.communicate()
+                stdout, stderr = process.communicate(stdin_value)
                 output = stdout.strip()
                 error = stderr.strip()
                 returncode = int(process.returncode or 0)
-                self.after(0, lambda: self.finish(title, returncode, output, error, on_complete))
+                self.after(0, lambda: self.finish(title, returncode, output, error, on_complete, show_output=show_output))
             except Exception as exc:
                 message = str(exc)
-                self.after(0, lambda: self.finish(title, 2, "", message, on_complete))
+                self.after(0, lambda: self.finish(title, 2, "", message, on_complete, show_output=show_output))
             finally:
                 if process is not None:
                     with self.child_process_lock:
@@ -632,11 +651,11 @@ class WorkspaceOSApp(tk.Tk):
     def run_workspace(self, title: str, args: list[str], on_complete: Callable[[str], None] | None = None) -> None:
         self.run_cli(title, self.workspace_args(args), on_complete)
 
-    def finish(self, title: str, code: int, output: str, error: str, on_complete: Callable[[str], None] | None) -> None:
+    def finish(self, title: str, code: int, output: str, error: str, on_complete: Callable[[str], None] | None, *, show_output: bool = True) -> None:
         self.set_busy(False)
-        if output:
+        if show_output and output:
             self.log(output)
-        if error:
+        if show_output and error:
             self.log("提示：" + error)
         if code == 0:
             self.log(f"完成：{title}")
@@ -647,6 +666,13 @@ class WorkspaceOSApp(tk.Tk):
                 except Exception as exc:
                     self.log(f"后续操作失败：{exc}")
         else:
+            if not show_output:
+                try:
+                    detail = json.loads(output).get("error") or "请检查 Hub 设置和连接。"
+                except (ValueError, AttributeError):
+                    detail = "请检查 Hub 设置和连接。"
+                output = detail + (f"\n\n{error}" if error else "")
+                error = ""
             self.log(f"失败：{title}（退出码 {code}）")
             self._set_status("●  操作失败", WARN, WARN_SOFT)
             messagebox.showerror("Workspace OS", f"{title}失败。\n\n{error or output or '请查看活动日志。'}", parent=self)
@@ -836,7 +862,7 @@ class WorkspaceOSApp(tk.Tk):
             return
         DASHBOARD_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
         dashboard = DASHBOARD_RUNTIME_DIR / "file-locations.html"
-        indexes = Path(workspace).expanduser() / "08_Indexes"
+        indexes = self.index_file("")
         arguments = [
             "locations", "--computer", workspace, "--nas", nas,
             "--output", str(dashboard), "--refresh-nas-capacity",
@@ -874,6 +900,123 @@ class WorkspaceOSApp(tk.Tk):
                 ),
             ),
         )
+
+    @staticmethod
+    def hub_address(value: str) -> str:
+        address = value.strip().rstrip("/")
+        parsed = urlparse(address)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment or parsed.path):
+            raise ValueError("请只填写 HTTP(S) 中心根地址，不带 /mcp 或子路径。")
+        return address
+
+    def configure_hub(self) -> None:
+        def show(output: str) -> None:
+            config = json.loads(output)
+            dialog = tk.Toplevel(self)
+            dialog.title("Hub 联邦设置")
+            dialog.transient(self)
+            dialog.grab_set()
+            fields = []
+            for row, (title, value, conceal) in enumerate((
+                ("中心地址", config.get("hub_url", ""), ""),
+                ("设备名称", config.get("device_name") or socket.gethostname(), ""),
+                ("工作区目录", config.get("workspace_path") or self.workspace.get(), ""),
+                ("Bearer Token（可选）", "", "•"),
+            )):
+                ttk.Label(dialog, text=title).grid(row=row, column=0, padx=12, pady=5, sticky="w")
+                field = ttk.Entry(dialog, width=45, show=conceal)
+                field.insert(0, value)
+                field.grid(row=row, column=1, columnspan=2, padx=12, pady=5, sticky="ew")
+                fields.append(field)
+            clear = tk.BooleanVar(dialog)
+            if config.get("token_configured"):
+                ttk.Checkbutton(dialog, text="清除已保存的 Token", variable=clear).grid(row=4, column=1, sticky="w")
+
+            def test_connection() -> None:
+                try:
+                    address = self.hub_address(fields[0].get())
+                except ValueError as exc:
+                    messagebox.showerror("Hub 联邦设置", str(exc), parent=dialog)
+                    return
+                token = fields[3].get().strip()
+                args = ["hub-test", f"--hub-url={address}"]
+                if clear.get():
+                    args.append("--without-token")
+                    token = ""
+                elif token:
+                    args.append("--token-stdin")
+
+                def tested(output: str) -> None:
+                    count = json.loads(output)["total_members"]
+                    messagebox.showinfo("连接成功", f"Hub 成员接口可访问，当前登记 {count} 台设备。", parent=self)
+
+                self.run_cli("测试 Hub 连接", args, tested, stdin_value=token or None, show_output=False)
+
+            def save() -> None:
+                address, name, directory, token = (field.get().strip() for field in fields)
+                workspace = Path(directory).expanduser()
+                try:
+                    address = self.hub_address(address)
+                    if not name or not workspace.is_absolute() or not workspace.is_dir():
+                        raise ValueError("请填写设备名称和有效的本地工作区目录。")
+                except ValueError as exc:
+                    messagebox.showerror("Hub 联邦设置", str(exc), parent=dialog)
+                    return
+                args = ["hub-config", f"--hub-url={address}", f"--device-name={name}", f"--workspace={workspace}"]
+                changed_hub = address != (config.get("hub_url") or "").rstrip("/")
+                if clear.get() or (changed_hub and not token and config.get("token_configured")):
+                    args.append("--clear-token")
+                    token = ""
+                elif token:
+                    args.append("--token-stdin")
+                dialog.destroy()
+                self.run_cli("保存 Hub 设置", args, stdin_value=token or None, show_output=False)
+
+            ttk.Button(dialog, text="测试连接", command=test_connection).grid(row=5, column=0, padx=12, pady=12)
+            ttk.Button(dialog, text="保存", command=save).grid(row=5, column=1, padx=6, pady=12, sticky="e")
+            ttk.Button(dialog, text="取消", command=dialog.destroy).grid(row=5, column=2, padx=12, pady=12)
+            fields[0].focus_set()
+
+        self.run_cli("读取 Hub 设置", ["hub-config"], show, show_output=False)
+
+    def push_hub_index(self) -> None:
+        def configured(output: str) -> None:
+            config = json.loads(output)
+            try:
+                address = self.hub_address(config.get("hub_url", ""))
+            except ValueError:
+                messagebox.showinfo("Hub 联邦", "请先保存 Hub 联邦设置。", parent=self)
+                return
+            workspace = config.get("workspace_path") or self.workspace.get()
+            command = ["hub-push", f"--hub-url={address}", f"--workspace={workspace}"]
+
+            def preview(output: str) -> None:
+                result = json.loads(output)
+                summary = f"{address}\n目录 {result['total_dirs']} 个，文件 {result['total_files']} 个。"
+                if messagebox.askokcancel("推送工作区索引", summary + "\n将上传目录、文件名和文件属性。",
+                                         default="cancel", parent=self):
+                    self.run_cli("推送 Hub 索引", command, pushed, show_output=False)
+
+            def pushed(output: str) -> None:
+                result = json.loads(output)
+                self.log(f"已向 {address} 推送 {result['total_files']} 个文件的索引。")
+
+            self.run_cli("预览 Hub 索引", [*command, "--dry-run"], preview, show_output=False)
+
+        self.run_cli("读取 Hub 设置", ["hub-config"], configured, show_output=False)
+
+    def open_hub(self) -> None:
+        def configured(output: str) -> None:
+            try:
+                address = self.hub_address(json.loads(output).get("hub_url", ""))
+            except ValueError:
+                messagebox.showinfo("Hub 联邦", "请先保存 Hub 联邦设置。", parent=self)
+                return
+            subprocess.Popen(["open", address])
+
+        self.run_cli("读取 Hub 设置", ["hub-config"], configured, show_output=False)
 
     def open_workspace(self) -> None:
         path = Path(self.workspace.get()).expanduser()

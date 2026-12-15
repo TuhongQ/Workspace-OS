@@ -9,6 +9,7 @@ import platform
 import re
 import socket
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -92,6 +93,17 @@ def mask_hub_config(cfg: dict[str, Any], path: str | Path) -> dict[str, Any]:
     }
 
 
+def _normalize_hub_url(value: str) -> str:
+    parts = urllib.parse.urlsplit(value.strip())
+    if (parts.scheme not in {"http", "https"} or not parts.hostname
+            or parts.username is not None or parts.password is not None or parts.query or parts.fragment
+            or parts.path not in {"", "/"}):
+        raise ValueError("Hub 地址只填写 HTTP(S) 根地址，例如 http://192.168.1.98:8765，不加子路径。")
+    # Accessing port validates malformed and out-of-range ports.
+    _ = parts.port
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, "", "", ""))
+
+
 def save_hub_config(
     *,
     hub_url: str | None = None,
@@ -106,7 +118,7 @@ def save_hub_config(
     cfg = load_hub_config(path)
 
     if hub_url is not None:
-        cfg["hub_url"] = hub_url.strip().rstrip("/")
+        cfg["hub_url"] = _normalize_hub_url(hub_url) if hub_url.strip() else ""
     if device_name is not None:
         cfg["device_name"] = device_name.strip()
     if member_id is not None:
@@ -119,12 +131,15 @@ def save_hub_config(
         cfg["token"] = token.strip()
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if os.name != "nt":
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
+    handle = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    pending = Path(handle.name)
+    try:
+        with handle:
+            json.dump(cfg, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.replace(pending, path)
+    finally:
+        pending.unlink(missing_ok=True)
     return mask_hub_config(cfg, path)
 
 
@@ -344,7 +359,10 @@ def _http_json(
         with urllib.request.urlopen(req, timeout=max(1, int(timeout))) as resp:
             status_code = int(getattr(resp, "status", 200))
             raw_resp = resp.read().decode("utf-8", errors="replace")
-            parsed = json.loads(raw_resp) if raw_resp.strip() else {}
+            try:
+                parsed = json.loads(raw_resp) if raw_resp.strip() else {}
+            except json.JSONDecodeError:
+                return status_code, {"invalid_json": True}, wire_bytes
             if not isinstance(parsed, dict):
                 parsed = {"data": parsed}
             return status_code, parsed, wire_bytes
@@ -355,8 +373,43 @@ def _http_json(
         except Exception:
             err_json = {"detail": err_text or str(exc.reason)}
         return int(exc.code), err_json if isinstance(err_json, dict) else {"detail": err_text}, wire_bytes
-    except urllib.error.URLError as exc:
-        return 0, {"detail": f"连接失败: {exc.reason}"}, wire_bytes
+    except (TimeoutError, urllib.error.URLError) as exc:
+        reason = getattr(exc, "reason", exc)
+        detail = "请求超时，请检查 Hub 地址或网络。" if isinstance(reason, TimeoutError) else "无法连接 Hub，请检查地址和网络。"
+        return 0, {"detail": detail}, wire_bytes
+
+
+def _hub_error(code: int, body: dict[str, Any]) -> str:
+    if code == 0:
+        return body["detail"]
+    if code in (401, 403):
+        return f"Hub 拒绝认证（HTTP {code}），请检查 Bearer Token 和中心访问权限。"
+    messages = {
+        404: "找不到 Hub 接口，请检查中心地址及服务版本。",
+        405: "Hub 不支持此请求，请检查服务版本。",
+        413: "索引超过服务端的请求大小限制。",
+        415: "Hub 不支持客户端提交的数据格式。",
+    }
+    if code in messages:
+        return f"{messages[code]}（HTTP {code}）"
+    if 200 <= code < 300:
+        return "Hub 返回的结果无效或操作未获确认，请检查中心地址和服务版本。"
+    return f"Hub 返回 HTTP {code}。请查看中心服务的请求日志。"
+
+
+def test_hub_connection(
+    hub_url: str, *, token: str | None = None, timeout: int = 8, config_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Check the read-only members endpoint with the supplied connection settings."""
+    url = _normalize_hub_url(hub_url)
+    if token is None:
+        saved = load_hub_config(config_path)
+        same_hub = saved["hub_url"].rstrip("/") == url
+        token = (os.environ.get("LAN_NAS_HUB_TOKEN", "").strip() or saved["token"]) if same_hub else ""
+    code, body, _ = _http_json("GET", url + "/api/workspace/members", token=token, timeout=timeout)
+    if 200 <= code < 300 and isinstance(body.get("members"), list):
+        return {"status": "ok", "http_status": code, "total_members": len(body["members"])}
+    return {"status": "error", "http_status": code, "error": _hub_error(code, body)}
 
 
 def push_index_to_hub(
@@ -394,7 +447,9 @@ def push_index_to_hub(
     raw_payload_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     raw_bytes = len(raw_payload_bytes)
     compressed_bytes = len(gzip.compress(raw_payload_bytes, compresslevel=6))
-    target_url = f"{conn['hub_url']}/api/workspace/push-index" if conn["hub_url"] else ""
+    target_url = (
+        _normalize_hub_url(conn["hub_url"]) + "/api/workspace/push-index" if conn["hub_url"] else ""
+    )
 
     if dry_run:
         return {
@@ -424,9 +479,10 @@ def push_index_to_hub(
         compress=True,
         timeout=timeout,
     )
-    ok = 200 <= code < 300
+    ok = 200 <= code < 300 and not resp_body.get("invalid_json") and resp_body.get("ok") is not False
     return {
         "status": "pushed" if ok else "error",
+        **({} if ok else {"error": _hub_error(code, resp_body)}),
         "http_status": code,
         "target_url": target_url,
         "member_id": payload["member_id"],

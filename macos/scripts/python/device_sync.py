@@ -14,6 +14,13 @@ from typing import Any
 from path_safety import is_link_or_reparse
 from workspace_paths import paths_for
 
+LEGACY_SCOPES = (
+    "00_Inbox/Mobile",
+    "02_Knowledge",
+    "04_AI",
+    "06_Release",
+    "09_Templates",
+)
 DEFAULT_SCOPES = (
     "00_Inbox/Mobile",
     "02_The-Wisdom-Playbook",
@@ -60,6 +67,8 @@ def _normalize_scope(value: str) -> str:
         raise ValueError(f"同步作用域必须是 Workspace 内的相对路径: {value}")
     lowered_parts = {part.casefold() for part in path.parts}
     lowered = tuple(part.casefold() for part in path.parts)
+    if lowered[0] == "08_indexes":
+        raise ValueError("08_Indexes 是本地派生数据")
     if len(lowered) >= 2 and lowered[0] == "09_system" and lowered[1] in {"runtimelogs", "systemlog"}:
         raise ValueError("09_System/RuntimeLogs/WorkspaceOS/Indexes 是设备本地派生数据，不能进入跨设备同步清单")
     if lowered_parts & SENSITIVE_SCOPE_PARTS:
@@ -86,9 +95,10 @@ def build_device_manifest(
         raise ValueError("device_id 不能为空且不能超过 128 个字符")
     if max_file_mb < 1:
         raise ValueError("max_file_mb 至少为 1")
+    defaults = DEFAULT_SCOPES if paths_for(root).modern else LEGACY_SCOPES
     normalized_scopes = sorted({
         _normalize_scope(value)
-        for value in (scopes or DEFAULT_SCOPES)
+        for value in (scopes or defaults)
     })
     max_bytes = max_file_mb * 1024 * 1024
     files: list[dict[str, Any]] = []

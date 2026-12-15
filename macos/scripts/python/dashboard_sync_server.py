@@ -27,12 +27,16 @@ from path_safety import is_link_or_reparse
 from workspace_paths import is_modern_workspace, paths_for
 
 
+_capacity_lock = threading.Lock()
+
+
 def live_storage(root: Path) -> dict[str, Any]:
     """Query storage capacity independently of metadata, with a hard timeout."""
     result: dict[str, Any] = {"available": False, "error": "NAS capacity probe did not complete."}
 
     def _probe() -> None:
         try:
+            result["connected"] = root.is_dir()
             total, used, free = shutil.disk_usage(root)
             result.clear()
             result.update({
@@ -43,9 +47,12 @@ def live_storage(root: Path) -> dict[str, Any]:
                 "percent": round((used / total * 100) if total else 0, 1),
             })
         except OSError as exc:
-            result.clear()
             result.update({"available": False, "error": str(exc)})
+        finally:
+            _capacity_lock.release()
 
+    if not _capacity_lock.acquire(blocking=False):
+        return {"available": False, "error": "NAS capacity probe in progress."}
     t = threading.Thread(target=_probe, daemon=True)
     t.start()
     t.join(timeout=6.0)
@@ -554,7 +561,7 @@ class SyncJobs:
             items = [dict(job) for job in self.jobs.values()]
             self._persist_jobs_locked()
         items.sort(key=lambda item: item.get("created_at", ""), reverse=True)
-        return {"jobs": items[:20]}
+        return {"jobs": items[:20], "refreshing": self.refresh_status()["running"]}
 
     def _update(self, job_id: str, **values: Any) -> None:
         with self.lock:

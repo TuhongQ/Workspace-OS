@@ -14,26 +14,29 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 "$PYTHON" -m PyInstaller --noconfirm --clean --onefile --console --name WorkspaceOSHelper \
   --distpath "$WORK/dist" --workpath "$WORK/build" --specpath "$WORK/spec" \
   --paths "$ROOT/scripts/python" --hidden-import workspace_cli \
-  --hidden-import dashboard_sync_server --hidden-import mac_app_backend \
-  --hidden-import workspace_paths --hidden-import hub_sync \
+  --hidden-import dashboard_sync_server --hidden-import mac_app_backend --hidden-import hub_sync \
   "$ROOT/scripts/macos/workspace_os_helper.py"
-swiftc "$ROOT/scripts/macos/WorkspaceApp.swift" -O -target arm64-apple-macos13.0 \
+swiftc -module-cache-path "$WORK/ModuleCache" "$ROOT/scripts/macos/WorkspaceApp.swift" -O -target arm64-apple-macos13.0 \
   -o "$APP/Contents/MacOS/WorkspaceOS" -framework AppKit -framework WebKit
-"$PYTHON" -m PyInstaller --noconfirm --clean --onefile --console --name WorkspaceOSMaintenance \
-  --distpath "$WORK/maintenance-dist" --workpath "$WORK/maintenance-build" --specpath "$WORK/maintenance-spec" \
-  "$ROOT/scripts/macos/workspace_os_control_center.py"
-install -m 755 "$WORK/maintenance-dist/WorkspaceOSMaintenance" "$APP/Contents/MacOS/WorkspaceOSMaintenance"
 install -m 755 "$WORK/dist/WorkspaceOSHelper" "$APP/Contents/MacOS/WorkspaceOSHelper"
 "$PYTHON" "$ROOT/scripts/macos/stage-release-source.py" "$ROOT" "$APP/Contents/Resources/WorkspaceOS"
 cp "$ROOT/scripts/macos/NativeInfo.plist" "$APP/Contents/Info.plist"
-ICONSET="$WORK/WorkspaceOS.iconset"
-mkdir -p "$ICONSET"
-for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$ROOT/assets/workspace-icon.png" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
-  double=$((size * 2))
-  sips -z "$double" "$double" "$ROOT/assets/workspace-icon.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/WorkspaceOS.icns"
+RESOURCES="$APP/Contents/Resources/WorkspaceOS"
+test -f "$RESOURCES/scripts/python/hub_sync.py"
+test -f "$RESOURCES/scripts/macos/push-hub-index.sh"
+chmod +x "$RESOURCES/scripts/macos/push-hub-index.sh"
+if [[ -n "${WORKSPACE_BUILD_ICON:-}" ]]; then
+  install -m 644 "$WORKSPACE_BUILD_ICON" "$APP/Contents/Resources/WorkspaceOS.icns"
+else
+  ICONSET="$WORK/WorkspaceOS.iconset"
+  mkdir -p "$ICONSET"
+  for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$ROOT/assets/workspace-icon.png" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    double=$((size * 2))
+    sips -z "$double" "$double" "$ROOT/assets/workspace-icon.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/WorkspaceOS.icns"
+fi
 /usr/bin/codesign --force --deep --sign - "$APP"
 echo "已生成：$APP"
 echo "构建临时文件保留于：$WORK"

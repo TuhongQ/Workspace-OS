@@ -9,10 +9,9 @@ from typing import Any
 
 from classifier import classify_file
 from path_safety import find_link_entries, iter_files_no_links
-from workspace_paths import layout_for, paths_for
+from workspace_paths import LEGACY_LAYOUT, MODERN_LAYOUT, layout_for, paths_for
 
-from workspace_paths import MODERN_LAYOUT
-WORKSPACE_LAYOUT = MODERN_LAYOUT
+WORKSPACE_LAYOUT = LEGACY_LAYOUT
 PROJECT_TEMPLATE = {"software": "SoftwareProject", "ai": "AIProject", "video": "VideoProject", "work": "WorkProject"}
 STATUS_VALUES = "INBOX / PLANNING / ACTIVE / BLOCKED / REVIEW / RELEASED / PAUSED / ARCHIVED"
 PROJECT_DIRECTORY_HELP = {
@@ -53,9 +52,10 @@ def _write_new(path: Path, content: str, dry_run: bool = False) -> bool:
     return True
 
 
-def init_workspace(path: str | Path, dry_run: bool = False) -> dict[str, Any]:
+def init_workspace(path: str | Path, dry_run: bool = False, *, modern: bool = False) -> dict[str, Any]:
     root = _safe_target(path)
-    selected_layout = layout_for(root)
+    existing = any((root / name).is_dir() for name in ("08_Indexes", "02_Knowledge", "07_Admin"))
+    selected_layout = MODERN_LAYOUT if modern and not existing else layout_for(root)
     operations = []
     for top, children in selected_layout.items():
         for folder in [root / top, *[root / top / child for child in children]]:
@@ -78,7 +78,7 @@ def init_workspace(path: str | Path, dry_run: bool = False) -> dict[str, Any]:
     if not dry_run: logs.mkdir(parents=True, exist_ok=True)
     _write_new(logs / "README.md", "# Workspace OS 日志\n\n保存操作计划、执行日志和回滚记录；不得写入密码、Token 或私密内容。\n", dry_run)
     marker = root / ".workspace-os.json"
-    if _write_new(marker, json.dumps({"version": "2.2.1", "layout": "2026-modern", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
+    if _write_new(marker, json.dumps({"version": "2.1.2", "layout": "2026-modern" if selected_layout is MODERN_LAYOUT else "legacy", "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2), dry_run):
         operations.append({"action": "create-file", "path": str(marker)})
     return {"workspace": str(root), "dry_run": dry_run, "operations": operations}
 
@@ -130,8 +130,9 @@ def _log(workspace: Path, action: str, data: dict[str, Any]) -> Path:
 def scan_inbox(workspace: str | Path, apply: bool = False) -> dict[str, Any]:
     root = _safe_target(workspace)
     inbox = root / "00_Inbox" / "ToSort"
+    modern = paths_for(root).modern
     plans = [
-        classify_file(path)
+        classify_file(path, modern=modern)
         for path in sorted(iter_files_no_links(inbox))
         if path.is_file()
     ]

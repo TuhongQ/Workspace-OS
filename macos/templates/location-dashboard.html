@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>NEXUS | Workspace OS 2.2.1</title>
+  <title>NEXUS | Workspace OS 2.1.2</title>
   <style>
     :root{
       color-scheme:dark;
@@ -229,6 +229,35 @@
       .compare-head{grid-template-columns:1fr}
       .compare-mode{padding:8px}
     }
+    :root{--bg:#0c1119;--panel:#151d29;--surface:#111824;--muted:#a2b1c5;--accent:#63e2c2;--accent2:#82bdff;--radius:16px}
+    [hidden],#sync-refresh{display:none!important}
+    body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:radial-gradient(ellipse at 75% 0,#132a35,transparent 52%),var(--bg);background-attachment:fixed;padding-left:64px;transition:padding .2s}
+    .rail{position:fixed;inset:0 auto 0 0;width:64px;padding:16px 10px;z-index:60;background:#111a26eb;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border-right:1px solid var(--line);overflow:hidden auto;transition:width .2s}
+    .rail:is(:hover,:has(:focus-visible)),body.pinned .rail{width:188px;box-shadow:12px 0 32px #030a1226}
+    @media(min-width:1050px){body.pinned{padding-left:188px}}
+    .rail .nav{display:grid;grid-template-columns:1fr;gap:7px;background:none;border:none;padding:0;width:100%}
+    .rail button,.rail .nav button{display:flex;align-items:center;gap:16px;background:transparent;color:var(--muted);font-family:inherit;font-weight:500;font-size:14px;white-space:nowrap;width:100%;overflow:hidden;height:42px;border:none;padding:0 11px;border-radius:11px;cursor:pointer}
+    .rail svg{flex:0 0 21px;width:21px;height:21px}
+    .rail button:hover{background:var(--soft);color:white}
+    .rail button.active,#pin[aria-pressed=true]{background:#57e1c21a;color:var(--accent);box-shadow:none}
+    #pin{margin-bottom:22px}
+    .rail .nav [data-page=usage]{margin-top:22px}
+    .btn.primary{color:#082721;background:var(--accent);border:none;font-weight:650}
+    .btn.primary:hover{background:#91f0d7}
+    .top{padding:5px 0 18px;margin-bottom:20px}
+    .storage{display:flex;align-items:center;gap:20px;padding:20px;--tone:#68e1c1;background:linear-gradient(115deg,#1a3038,#151e2a 75%)}
+    .storage+.storage{--tone:#8abaff;background:linear-gradient(115deg,#1c2b44,#151e2a 75%)}
+    .storage .meter{width:82px;height:82px;flex:none;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--tone) var(--used),#ffffff14 0)}
+    .meter b{display:grid;place-items:center;border-radius:50%;width:70px;height:70px;background:#162331;font-size:16px;color:var(--tone);font-variant-numeric:tabular-nums}
+    .capacity{min-width:0;flex:1}
+    .capacity strong{font-size:20px;letter-spacing:-.5px;color:var(--text)}
+    .capacity .storage-root{margin:5px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .storage-title{color:var(--tone);font-size:14px}
+    .finder{box-shadow:0 8px 35px #03071130}
+    input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    @media(max-width:1000px){.storage{padding:14px;gap:12px}.capacity strong{font-size:16px}.top{gap:8px}.storage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:720px){.storage-grid{grid-template-columns:1fr}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
   </style>
 </head>
 <body><main>
@@ -240,8 +269,8 @@
         <path d="M22 49V23l28 26V23" fill="none" stroke="url(#nexus-logo-gradient)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <div>
-        <div class="brand-meta"><h1>NEXUS · 文件与 NAS</h1><span class="ver-pill">v2.2.1</span></div>
-        <div class="sub-line">数字资产中枢 · 快照更新于 <span id="generated-at">__GENERATED__</span> · 并行索引与双端对比</div>
+        <div class="brand-meta"><h1>NEXUS · 文件与 NAS</h1><span class="ver-pill">v2.1.2</span></div>
+        <div class="sub-line">数字资产中枢 · 快照更新于 <span id="generated-at">__GENERATED__</span></div>
       </div>
     </div>
     <div class="top-actions">
@@ -251,16 +280,16 @@
     </div>
   </header>
 
-  <nav class="nav" aria-label="看板二级目录">
-    <button class="active" type="button" data-page="files">文件查找</button>
-    <button type="button" data-page="compare">左右对比</button>
-    <button type="button" data-page="tree">目录地图</button>
-    <button type="button" data-page="control">系统状态</button>
-    <button type="button" data-page="obsidian">知识与日志</button>
-    <button type="button" data-page="usage">使用说明</button>
-    <button type="button" data-page="install">安装说明</button>
-    <button type="button" data-page="shares">NAS 共享文件夹</button>
-  </nav>
+  <aside class="rail"><button id="pin" aria-label="固定侧栏" title="固定侧栏"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM9 4v16M13 9l3 3-3 3"/></svg><span>固定侧栏</span></button><nav class="nav" aria-label="看板二级目录">
+    <button class="active" type="button" data-page="files" aria-label="文件查找"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><span>文件查找</span></button>
+    <button type="button" data-page="compare" aria-label="左右对比"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg><span>左右对比</span></button>
+    <button type="button" data-page="tree" aria-label="目录地图"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5H9zM12 8v5M5 16v-3h14v3M2 16h6v5H2zM16 16h6v5h-6z"/></svg><span>目录地图</span></button>
+    <button type="button" data-page="control" aria-label="系统状态"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>系统状态</span></button>
+    <button type="button" data-page="obsidian" aria-label="知识与日志"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>知识与日志</span></button>
+    <button type="button" data-page="usage" aria-label="使用说明"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3l-1 2M12 17h.1"/></svg><span>使用说明</span></button>
+    <button type="button" data-page="install" aria-label="安装说明"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg><span>安装说明</span></button>
+    <button type="button" data-page="shares" aria-label="NAS 共享文件夹"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1"/></svg><span>NAS 共享文件夹</span></button>
+  </nav></aside>
 
   <div class="scan-banner" id="scan-banner" hidden>
     <span class="scan-banner-text" id="scan-banner-text">正在扫描电脑与 NAS 目录…</span>
@@ -271,7 +300,7 @@
     <span class="sync-note" id="sync-note">先勾选文件或文件夹，再执行同步或覆盖。</span>
     <button class="btn primary" id="sync-to-nas" type="button">同步到 NAS</button>
     <button class="btn download" id="sync-to-computer" type="button">下载到电脑</button>
-    <button class="btn overwrite" id="overwrite-to-nas" type="button">覆盖 NAS</button>
+    <button class="btn overwrite" id="overwrite-to-nas" type="button">本地覆盖 NAS</button>
     <button class="btn overwrite" id="overwrite-to-computer" type="button">覆盖电脑</button>
     <span id="sync-status" class="muted"></span>
     <button class="btn" id="sync-refresh" type="button">刷新目录</button>
@@ -335,8 +364,10 @@
   </section>
 
   <section class="page guide" id="page-obsidian" hidden>
-    <h2>知识与系统日志</h2><p class="muted">系统操作记录统一写入 `.log` 文件；知识资料放在 `02_The-Wisdom-Playbook`。</p>
-    <div class="note"><strong>系统操作日志：</strong><code>09_System\SystemLog\WorkspaceOS</code>；索引和健康报告位于 <code>09_System\RuntimeLogs\WorkspaceOS\Indexes</code>。</div>
+    <h2>知识与系统日志</h2>
+    <p>知识库　<code id="knowledge_path"></code></p>
+    <p>操作日志　<code id="log_path"></code></p>
+    <p>可用 <code>$obsidian-worklog</code> 记录工作日志，也可以说“这次不要记录”。</p>
     <h3>2026 标准目录说明</h3>
     <ul>
       <li><code>00_Inbox</code>：临时收件箱与待整理文件（<code>Mobile</code>、<code>ToSort</code>）。</li>
@@ -346,26 +377,24 @@
       <li><code>09_System</code>：系统日志、运行索引与本地备份。</li>
       <li><code>99_Archive</code>：历史归档。</li>
     </ul>
-    <p><button class="btn" type="button" data-copy="D:\Workspace\02_The-Wisdom-Playbook\22_Knowledge">复制知识目录</button> <button class="btn" type="button" data-copy="D:\Workspace\09_System\SystemLog\WorkspaceOS">复制系统日志目录</button></p>
+    <p><button class="btn" data-path="knowledge_path">复制知识目录</button> <button class="btn" data-path="log_path">复制系统日志目录</button></p>
   </section>
 
   <section class="page guide" id="page-usage" hidden>
     <h2>Workspace 使用说明</h2><p class="muted">电脑负责本地速度，NAS 负责集中存储，NEXUS 负责双向对比与分布式索引同步。</p>
     <ol>
-      <li>首次连接若 NAS 文件尚未缓存，看板会自动触发并行扫描并在顶部显示实时目录/文件计数。</li>
+      <li>首次连接请点击“刷新目录”，看板将并行扫描并在顶部显示实时目录/文件计数。</li>
       <li>在“文件查找”或“左右对比”可勾选文件或整目录，点击“同步到 NAS”或“下载到电脑”（默认不覆盖同名文件）。</li>
       <li>“覆盖 NAS”或“覆盖电脑”仅作用于勾选项且需要二次确认。</li>
-      <li>在左侧“分布式中心”可接入 LAN NAS Hub，实现多台电脑之间的全网文件检索。</li>
+      <li>在顶部 Hub 页面可接入 LAN NAS Hub，实现多台电脑之间的全网文件检索。</li>
     </ol>
   </section>
 
   <section class="page guide" id="page-install" hidden>
-    <h2>安装与连接说明</h2><p class="muted">Windows 集成版内置 .NET 8 宿主、Python 3.11 运行时与 WebView2 自动引导。</p>
-    <ul>
-      <li>安装包输出路径：<code>D:\Workspace\06_Release\Installers\WorkspaceOS-NEXUS-Integrated-Windows-2.2.1-Setup.exe</code></li>
-      <li>本机配置保存位置：<code>%APPDATA%\WorkspaceOS\control-center-settings.json</code> 与 <code>%LOCALAPPDATA%\WorkspaceOS\hub-config.json</code>。</li>
-      <li>NAS 账号凭据由 Windows 凭据管理器 / 资源管理器管理，不写入安装包或配置。</li>
-    </ul>
+    <h2>安装与连接说明</h2>
+    <ol><li>退出 Workspace OS，打开新版 pkg，安装到“应用程序”即可替换旧版。</li>
+    <li>在 Finder 按 ⌘K 连接 NAS 共享目录，选择本机工作区和挂载目录后刷新目录。</li>
+    <li>Hub 设置只需填写服务根地址，测试连接后可预览并推送索引。定时推送默认关闭。</li></ol>
   </section>
 
   <section class="page guide" id="page-shares" hidden>
@@ -412,10 +441,35 @@
     async function expandCompareAll(){let queue=[...document.querySelectorAll('#compare-dirs details[data-compare-node]')];while(queue.length){const batch=queue.splice(0,80);batch.forEach(item=>{item.open=true;renderCompareChildren(item);item.querySelectorAll(':scope > .tree-group > details[data-compare-node]').forEach(child=>queue.push(child))});await new Promise(resolve=>setTimeout(resolve,0))}}
     function renderCompare(){const q=el('compare-search').value.trim().toLowerCase(),s=el('compare-state').value,c=el('compare-category').value;let list=DATA.files.filter(f=>(s==='diff'?f.state!=='BOTH_SAME':(!s||f.state===s))&&(!c||f.relative.split('/')[0]===c)&&(!q||(f.relative+' '+displayPath(f.relative)+' '+f.name+' '+f.extension).toLowerCase().includes(q)));list.sort((a,b)=>a.relative.localeCompare(b.relative,'zh-CN'));const visible=list.slice(0,compareLimit);el('compare-count').textContent=`显示 ${visible.length} / ${list.length} 个文件对比项`;el('compare-more').hidden=visible.length>=list.length;const dirs=relevantDirectoryRecords(q,c).sort((a,b)=>a.relative.localeCompare(b.relative,'zh-CN')),tree=compareDirectoryTree(dirs,visible);compareTreeIndex.clear();el('compare-grid').innerHTML=`<div class="compare-row head"><div>选择</div><div>电脑本地</div><div>状态 / 操作</div><div>NAS</div></div>`;el('compare-dirs').innerHTML=(dirs.length||visible.length)?`<div class="compare-dir-tree">${renderCompareDirectoryNodes(tree.children)}${tree.files.sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')).map(renderCompareFileRow).join('')}</div>`:'<div class="compare-empty">没有找到匹配的对比项。</div>';document.querySelectorAll('#compare-dirs details[open][data-compare-node]').forEach(renderCompareChildren)}
     function ensureCompare(){el('compare-local-root').textContent=DATA.computer_root||'未配置';el('compare-nas-root').textContent=DATA.nas_root||'未配置';renderCompare()}
-    function storageCard(label,root,s){if(!s?.available){const cached=!s?.available&&s?.error==='NAS metadata cache is unavailable.';return `<article class="storage ${cached?'':'offline'}"><div class="storage-head"><span class="storage-title">${label}</span><strong class="${cached?'BOTH_UNVERIFIED':'CONFLICT'}">${cached?'容量待刷新':'暂不可读取'}</strong></div><div class="storage-root">${esc(root)}</div><div class="bar"><i style="width:${cached?'0':'100'}%"></i></div><div class="muted" style="font-size:12px">${cached?'NAS 连接可用，点击“刷新目录”或“刷新容量”读取。':'请检查磁盘连接或 NAS 网络'}</div></article>`}return `<article class="storage"><div class="storage-head"><span class="storage-title">${label}</span><strong>${s.percent}% 已用</strong></div><div class="storage-root">${esc(root)}</div><div class="bar" title="已使用 ${size(s.used)}"><i style="width:${Math.min(100,s.percent)}%"></i></div><div class="storage-meta"><span>可用 <strong>${size(s.free)}</strong></span><span class="muted">总计 ${size(s.total)}</span></div></article>`}
+    const pin=el('pin');
+    function pinSidebar(enabled){
+      document.body.classList.toggle('pinned',enabled);
+      pin.setAttribute('aria-pressed',String(enabled));
+      pin.title=pin.querySelector('span').textContent=enabled?'取消固定':'固定侧栏';
+    }
+    pinSidebar(document.cookie.split('; ').includes('wosSidebar=1'));
+    pin.onclick=()=>{
+      const enabled=!document.body.classList.contains('pinned');
+      pinSidebar(enabled);
+      document.cookie='wosSidebar='+Number(enabled)+'; path=/; max-age=31536000; SameSite=Strict';
+    };
+    document.querySelectorAll('[data-path]').forEach(button=>{
+      const key=button.dataset.path;
+      el(key).textContent=DATA[key]||'请刷新目录';
+      button.disabled=!DATA[key];
+      if(DATA[key])button.dataset.copy=DATA[key];
+    });
+    function storageCard(label,root,s){
+      const pct=s?.available?Math.max(0,Math.min(100,Number(s.percent)||0)):0;
+      const info=s?.available?`<strong>${size(s.free)}</strong> 可用　共 ${size(s.total)}`:
+        s?.connected?'已连接，容量暂不可读':'容量未获取，请检查挂载';
+      return `<article class="storage"><div class="meter" style="--used:${pct}%" title="已用比例"><b>${s?.available?pct+'%':'—'}</b></div>
+        <div class="capacity"><div class="storage-title">${label}</div><div class="storage-root" title="${esc(root)}">${esc(root)}</div>
+        <div class="muted" title="${esc(s?.error||'')}">${info}</div></div></article>`;
+    }
     function renderStorageAndStatus(){
       el('storage').innerHTML=storageCard('电脑空间',DATA.computer_root,DATA.computer_storage)+storageCard('NAS 空间',DATA.nas_root,DATA.nas_storage);
-      const systemStatus=el('system-status'),computerOnline=!!DATA.computer_storage?.available,nasOnline=!!DATA.nas_storage?.available||DATA.nas_scan_mode==='live',liveStatus=!computerOnline?'error':nasOnline?'healthy':'warning',liveLabels={healthy:'ONLINE · 电脑与 NAS 已连接',warning:'LOCAL · NAS 待扫描/检查',error:'ERROR · 电脑目录不可读取'};
+      const systemStatus=el('system-status'),computerOnline=!!DATA.computer_storage?.available,nasOnline=!!DATA.nas_storage?.available||DATA.nas_storage?.connected===true,liveStatus=!computerOnline?'error':nasOnline?'healthy':'warning',liveLabels={healthy:'本机与 NAS 已连接',warning:'NAS 连接待确认',error:'本机目录不可读取'};
       systemStatus.className=`safety ${liveStatus}`;systemStatus.textContent=`● ${liveLabels[liveStatus]}`;
     }
     renderStorageAndStatus();
@@ -428,7 +482,7 @@
       const severityLabel={WARNING:'提醒',ERROR:'故障',CRITICAL:'严重'};
       const alertRows=alertGroups.map(a=>`<li><strong class="${esc(a.severity==='CRITICAL'||a.severity==='ERROR'?'CONFLICT':'BOTH_UNVERIFIED')}">${esc(severityLabel[a.severity]||a.severity)}</strong> <code>${esc(a.source)}/${esc(a.code)}</code>${a.count>1?` <span class="muted">× ${a.count}</span>`:''} — ${esc(a.message)}</li>`).join('');
       const taskRows=(taskInfo.tasks||[]).map(t=>`<li><strong>${esc(t.name)}</strong> · ${esc(t.state)} · 上次结果 <code>${esc(t.last_result)}</code> · 下次 <code>${esc(t.next_run_time||'未安排')}</code></li>`).join('');
-      el('control-plane').innerHTML=`<div class="summary"><div class="metric"><span class="num ${cpStatus==='healthy'?'BOTH_SAME':cpStatus==='warning'?'BOTH_UNVERIFIED':'CONFLICT'}">${esc((cp?.status||'unknown').toUpperCase())}</span><span class="label">维护状态</span></div><div class="metric"><span class="num">${alertGroups.length}</span><span class="label">系统告警类型</span></div><div class="metric"><span class="num ${guard.status==='healthy'||guard.status==='learning'?'BOTH_SAME':'CONFLICT'}">${esc((guard.status||'unknown').toUpperCase())}</span><span class="label">变化哨兵</span></div><div class="metric"><span class="num">${securityAudit.summary?.findings??'—'}</span><span class="label">文件审计项</span></div><div class="metric"><span class="num ${evidence.status==='valid'?'BOTH_SAME':evidence.status==='invalid'?'CONFLICT':'BOTH_UNVERIFIED'}">${evidence.record_count||0}</span><span class="label">证据链记录</span></div><div class="metric"><span class="num ${operationHistory.valid?'BOTH_SAME':operationHistory.status==='invalid'?'CONFLICT':'BOTH_UNVERIFIED'}">${operationSlo.sample_days||0}</span><span class="label">SLO 观测天数</span></div><div class="metric"><span class="num ${recovery.status==='ready'?'BOTH_SAME':'BOTH_UNVERIFIED'}">${recovery.score??0}</span><span class="label">恢复就绪度 / 100</span></div><div class="metric"><span class="num">${searchInfo.total_files||0}</span><span class="label">索引文件</span></div><div class="metric"><span class="num">${searchInfo.content_files||0}</span><span class="label">全文内容</span></div><div class="metric"><span class="num">${graph.node_count||0}</span><span class="label">关系节点</span></div><div class="metric"><span class="num ${taskInfo.healthy?'BOTH_SAME':'BOTH_UNVERIFIED'}">${taskInfo.task_count||0}</span><span class="label">自动维护任务</span></div><div class="metric"><span class="num ${device.status==='ready'?'BOTH_SAME':'BOTH_UNVERIFIED'}">${device.file_count||0}</span><span class="label">设备清单文件</span></div></div><h3>系统告警</h3>${alertRows?`<ul>${alertRows}</ul>`:'<p class="status-good">当前没有影响使用的系统告警。</p>'}<h3>自动维护</h3>${taskRows?`<ul>${taskRows}</ul>`:'<p class="status-warn">尚未生成计划任务遥测。</p>'}<h3>扫描状态</h3><p>NAS 元数据：<code>${esc(DATA.nas_scan_mode||'unknown')}</code>，采集时间 <code>${esc(DATA.nas_metadata_at||'unknown')}</code>。</p>`;
+      el('control-plane').innerHTML=`<div class="summary"><div class="metric"><span class="num ${cpStatus==='healthy'?'BOTH_SAME':cpStatus==='warning'?'BOTH_UNVERIFIED':'CONFLICT'}">${esc((cp?.status||'unknown').toUpperCase())}</span><span class="label">维护状态</span></div><div class="metric"><span class="num">${alertGroups.length}</span><span class="label">系统告警类型</span></div><div class="metric"><span class="num ${guard.status==='healthy'||guard.status==='learning'?'BOTH_SAME':'CONFLICT'}">${esc((guard.status||'unknown').toUpperCase())}</span><span class="label">变化哨兵</span></div><div class="metric"><span class="num">${securityAudit.summary?.findings??'—'}</span><span class="label">文件审计项</span></div><div class="metric"><span class="num ${evidence.status==='valid'?'BOTH_SAME':evidence.status==='invalid'?'CONFLICT':'BOTH_UNVERIFIED'}">${evidence.record_count||0}</span><span class="label">证据链记录</span></div><div class="metric"><span class="num ${operationHistory.valid?'BOTH_SAME':operationHistory.status==='invalid'?'CONFLICT':'BOTH_UNVERIFIED'}">${operationSlo.sample_days||0}</span><span class="label">SLO 观测天数</span></div><div class="metric"><span class="num ${recovery.status==='ready'?'BOTH_SAME':'BOTH_UNVERIFIED'}">${recovery.score??0}</span><span class="label">恢复就绪度 / 100</span></div><div class="metric"><span class="num">${searchInfo.total_files||0}</span><span class="label">索引文件</span></div><div class="metric"><span class="num">${searchInfo.content_files||0}</span><span class="label">全文内容</span></div><div class="metric"><span class="num">${graph.node_count||0}</span><span class="label">关系节点</span></div><div class="metric"><span class="num ${taskInfo.healthy?'BOTH_SAME':'BOTH_UNVERIFIED'}">${taskInfo.task_count||0}</span><span class="label">自动维护任务</span></div><div class="metric"><span class="num ${device.status==='ready'?'BOTH_SAME':'BOTH_UNVERIFIED'}">${device.file_count||0}</span><span class="label">设备清单文件</span></div></div><h3>系统告警</h3>${alertRows?`<ul>${alertRows}</ul>`:'<p class="status-good">当前没有影响使用的系统告警。</p>'}<h3>本地搜索索引</h3><p>状态 <code>${esc(searchInfo.status||'unknown')}</code>，当前库 <strong>${searchInfo.current_valid?'有效':'无效'}</strong>，上一代 <strong>${searchInfo.last_good_valid?'有效':'尚未建立'}</strong>，回退模式 <code>${searchInfo.using_fallback?'active':'off'}</code>。维护动作 <code>${esc(searchInfo.action||'status-only')}</code>；候选库只有通过 SQLite quick_check、Schema、文档/FTS 数量和 FTS 查询检查后才会原子切换。</p><h3>控制平面证据链</h3><p>状态 <code>${esc(evidence.status||'empty')}</code>，连续记录 <strong>${evidence.record_count||0}</strong> 条，最近序号 <code>${evidence.latest_sequence||'—'}</code>，校验问题 <strong>${evidence.issue_count||0}</strong>。证据只包含派生报告的相对路径、大小与 SHA-256，不含文件内容。</p><h3>运维历史与 SLO</h3><p>历史状态 <code>${esc(operationHistory.status||'empty')}</code>，连续记录 <strong>${operationHistory.record_count||0}</strong> 条；滚动窗口 <strong>${operationSlo.window_days||30}</strong> 天，已覆盖 <strong>${operationSlo.sample_days||0}</strong> 个自然日，状态 <code>${esc(operationSlo.status||'missing')}</code>，当前失败信号 <strong>${operationSlo.current_failed_signals?.length||0}</strong> 个。前 7 个观测日只预热；预算耗尽产生 WARNING，连续 3 日失败产生 ERROR。最近隔离演练 <code>${esc(operationDrill.result||'尚未执行')}</code>，合成记录 <strong>${operationDrill.synthetic_record_count||0}</strong> 条。</p><h3>安全变化与文件审计</h3><p>变化哨兵 <code>${esc(guard.status||'unknown')}</code>；新增 / 删除 / 修改为 <code>${guard.summary?.added||0} / ${guard.summary?.deleted||0} / ${guard.summary?.modified||0}</code>。异常时可信基线会冻结，必须人工复核后显式接受。文件安全审计 <code>${esc(securityAudit.status||'missing')}</code>，扫描 <strong>${securityAudit.summary?.scanned_files||0}</strong> 个文本文件，记录 <strong>${securityAudit.summary?.findings||0}</strong> 项供人工复核；这些文件级结果不改变网页在线状态。</p><h3>恢复能力</h3><p>状态 <code>${esc(recovery.status||'unknown')}</code>，3-2-1 <strong>${recovery.coverage?.meets_3_2_1?'已满足':'尚未满足'}</strong>，已确认副本 / 介质 / 异地为 <code>${recovery.coverage?.confirmed_copies||0} / ${recovery.coverage?.confirmed_media||0} / ${recovery.coverage?.confirmed_offsite||0}</code>。复制期间源一致性：<strong>${recovery.evidence?.source_consistency_verified?'已验证':'尚未证明'}</strong>；独立介质快照：<strong>${recovery.evidence?.snapshot_export_valid?'已验证且对应最新快照':'尚未建立'}</strong>；便携恢复工具包：<strong>${recovery.evidence?.recovery_kit_valid?'已校验':'缺失或无效'}</strong>。最近恢复演练：<code>${esc(recovery.evidence?.restore_drill_scope||'missing')}</code>，回读 <strong>${recovery.evidence?.restore_drill_checked_files||0}</strong> 个文件，观测 RTO <code>${recovery.evidence?.restore_drill_rto_seconds??'—'} 秒</code>，临时内容<strong>${recovery.evidence?.restore_drill_temporary_content_removed?'已清理':'待检查'}</strong>。</p><h3>跨设备交接</h3><p>本机 <code>${esc(device.device_id||'未登记')}</code> 清单状态 <code>${esc(device.status||'missing')}</code>，覆盖 <strong>${device.file_count||0}</strong> 个文件；复制计划/收据：<code>${esc(handoff.status||'尚未生成')}</code>；最近事务复制：<code>${esc(deviceApply.status||'尚未执行')}</code>，复制 <strong>${deviceApply.copied_files||0}</strong> 个文件，覆盖/删除保持 <code>${deviceApply.overwritten_files||0}/${deviceApply.deleted_files||0}</code>。只有最终收据为 <code>verified</code> 才能切换主设备。</p><h3>自动维护</h3>${taskRows?`<ul>${taskRows}</ul>`:'<p class="status-warn">尚未生成计划任务遥测。</p>'}<h3>扫描状态</h3><p>NAS 元数据：<code>${esc(DATA.nas_scan_mode||'unknown')}</code>，采集时间 <code>${esc(DATA.nas_metadata_at||'unknown')}</code>。</p>`;
       const aclHardening=DATA.acl_hardening||{},aclSummary=aclHardening.summary||{};
       el('acl-hardening').innerHTML=`<strong>ACL 最小权限：</strong>状态 <code>${esc(aclHardening.status||'尚未运行')}</code>，已验证 <strong>${aclSummary.verified||0}/${aclSummary.existing||0}</strong> 个受保护目录。`;
       el('search-integrity').innerHTML=`<strong>搜索内容摘要复核：</strong>核对 <strong>${searchInfo.content_hash_verified_files||0}</strong> 个全文文档，链接隔离 <strong>${searchInfo.link_entries_skipped||0}</strong> 个。`;
@@ -462,13 +516,13 @@
 
     function copyButton(path){return path?`<button class="btn" type="button" data-copy="${esc(path)}">复制路径</button>`:''}
     function openButton(side,relative,label){if(label===undefined){label=relative;const href=side;if(!href)return '';return syncSupported?`<button class="btn" type="button" data-open-path="${esc(href)}">${label}</button>`:`<a class="btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`}if(!relative)return '';return syncSupported?`<button class="btn" type="button" data-open-folder="${esc(side)}" data-open-relative="${esc(relative)}">${label}</button>`:''}
-    async function openFolder(side,relative){if(!syncSupported){syncToast('请从控制中心打开后使用资源管理器打开功能');return}try{const response=await fetch(`/api/open-folder?side=${encodeURIComponent(side)}&relative=${encodeURIComponent(relative)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在资源管理器打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
-    async function openFolderPath(path){try{const response=await fetch(`/api/open-folder-path?path=${encodeURIComponent(path)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在资源管理器打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
+    async function openFolder(side,relative){if(!syncSupported){syncToast('请从控制中心打开后使用Finder打开功能');return}try{const response=await fetch(`/api/open-folder?side=${encodeURIComponent(side)}&relative=${encodeURIComponent(relative)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在Finder打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
+    async function openFolderPath(path){try{const response=await fetch(`/api/open-folder-path?path=${encodeURIComponent(path)}`),result=await response.json();if(!response.ok)throw Error(result.error||'无法打开目录');syncToast(`已在Finder打开：${result.path}`)}catch(error){syncToast(`打开目录失败：${error.message}`)}}
     document.addEventListener('click',e=>{const folder=e.target.closest('[data-open-folder]');if(folder){e.preventDefault();e.stopPropagation();openFolder(folder.dataset.openFolder,folder.dataset.openRelative);return}const path=e.target.closest('[data-open-path]');if(path){e.preventDefault();e.stopPropagation();openFolderPath(path.dataset.openPath);return}const legacy=e.target.closest('a[href^="file:"]');if(legacy){e.preventDefault();e.stopPropagation();openFolderPath(legacy.getAttribute('href'))}});
 
     function syncCandidate(f){return !!(f.computer||f.nas)}
     function oneSideCandidate(f){return f.state==='COMPUTER_ONLY'||f.state==='NAS_ONLY'}
-    function updateSyncPanel(){const panel=el('sync-panel');panel.hidden=false;const chosen=[...selectedForSync].map(r=>DATA.files.find(f=>f.relative===r)).filter(Boolean),folders=[...selectedFolders],up=chosen.filter(f=>f.state==='COMPUTER_ONLY').length,down=chosen.filter(f=>f.state==='NAS_ONLY').length;if(!syncSupported&&!activeSyncId){el('sync-note').textContent=(chosen.length||folders.length)?`已选择 ${chosen.length} 个文件、${folders.length} 个文件夹。`:'请从控制中心进入以启用直接传输。';return}el('sync-note').textContent=activeSyncId?'同步任务正在后台执行，完成后会记录到 NAS 的 09_System/SystemLog/WorkspaceOS .log。':(chosen.length||folders.length)?`已选 ${chosen.length} 文件、${folders.length} 文件夹（可上传 ${up} · 可下载 ${down}）`:'勾选文件或到“目录地图”勾选文件夹；普通同步不覆盖，覆盖模式需二次确认。'}
+    function updateSyncPanel(){const panel=el('sync-panel');panel.hidden=!(selectedForSync.size||selectedFolders.size||activeSyncId);const chosen=[...selectedForSync].map(r=>DATA.files.find(f=>f.relative===r)).filter(Boolean),folders=[...selectedFolders],up=chosen.filter(f=>f.state==='COMPUTER_ONLY').length,down=chosen.filter(f=>f.state==='NAS_ONLY').length;if(!syncSupported&&!activeSyncId){el('sync-note').textContent=(chosen.length||folders.length)?`已选择 ${chosen.length} 个文件、${folders.length} 个文件夹。`:'请从控制中心进入以启用直接传输。';return}el('sync-note').textContent=activeSyncId?'同步任务正在后台执行，完成后会记录到 NAS 的 09_System/SystemLog/WorkspaceOS .log。':(chosen.length||folders.length)?`已选 ${chosen.length} 文件、${folders.length} 文件夹（可上传 ${up} · 可下载 ${down}）`:'勾选文件或到“目录地图”勾选文件夹；普通同步不覆盖，覆盖模式需二次确认。'}
     function setSyncBusy(busy){el('sync-panel').classList.toggle('sync-active',busy);['sync-to-nas','sync-to-computer','overwrite-to-nas','overwrite-to-computer'].forEach(id=>el(id).disabled=busy);document.querySelectorAll('[data-sync-one],[data-sync-one-overwrite],[data-sync-folder-one],[data-sync-folder-overwrite],[data-sync-select],[data-sync-folder-select]').forEach(x=>x.disabled=busy)}
     function setSyncProgress(mode,percent=0){const box=el('sync-progress-box'),bar=el('sync-progress');box.className='sync-progress';if(mode)box.classList.add(mode);bar.style.width=`${Math.max(0,Math.min(100,percent))}%`}
     function syncToast(message){try{alert(message)}catch{}}
@@ -529,7 +583,7 @@
     function compactTasks(){const map=new Map();taskHistory.forEach(t=>{const key=taskKey(t);if(!map.has(key)||t.id)map.set(key,t)});taskHistory.length=0;[...map.values()].filter(t=>!t.id||!dismissedTasks.has(t.id)).slice(0,8).forEach(t=>taskHistory.push(t))}
     function upsertTask(task){let index=taskHistory.findIndex(x=>(task.id&&x.id===task.id)||(task.localId&&x.localId===task.localId));if(index<0&&task.id)index=taskHistory.findIndex(x=>x.localId&&!x.id&&x.title===task.title);const previous=index>=0?taskHistory[index].status:'';if(index>=0)taskHistory[index]={...taskHistory[index],...task};else taskHistory.unshift(task);compactTasks();saveTasks();renderTasks();if(['queued','scanning','starting','running'].includes(previous)&&['completed','completed_with_refresh_error','failed'].includes(task.status)){reloadDirectoryData().catch(()=>{el('sync-status').textContent+=' · 目录更新失败，请点刷新目录'})}}
     function renderTasks(){compactTasks();const center=el('task-center'),list=el('task-list');if(!syncSupported||!taskHistory.length){center.hidden=true;return}center.hidden=false;const visible=taskHistory.filter(t=>!t.id||!dismissedTasks.has(t.id)),running=visible.filter(t=>t.status==='running'||t.status==='queued'||t.status==='scanning'||t.status==='starting').length;el('task-center-summary').textContent=running?`${running} 个任务进行中，${visible.length} 条记录`:`最近 ${visible.length} 条任务记录`;list.innerHTML=visible.map(t=>{const cls=(t.status==='completed'||t.status==='done')&&!t.errors?'done':t.errors||t.status==='failed'||t.status==='interrupted'?'error':(t.status==='running'||t.status==='queued'||t.status==='scanning'||t.status==='starting')?'running':'';const percent=Math.max(0,Math.min(100,t.percent||0));return `<article class="task-card ${cls}"><div class="task-main"><div class="task-title">${esc(t.title||'同步任务')}</div><div class="task-detail">${esc(t.detail||'等待状态更新')} ${t.errors?`· ${t.errors} 个错误`:''}</div></div><div class="task-percent">${percent}%</div><div class="task-mini-bar"><i style="width:${percent}%"></i></div></article>`}).join('')}
-    function render(){const q=search.value.trim().toLowerCase(),s=state.value,t=type.value,c=category.value;let list=DATA.files.filter(f=>(!s||f.state===s)&&(!t||classify(f.extension)===t)&&(!c||f.relative.split('/')[0]===c)&&(!q||(f.relative+' '+displayPath(f.relative)+' '+f.name+' '+f.extension+' '+TYPE_LABEL[classify(f.extension)]).toLowerCase().includes(q)));const mode=sort.value;list.sort((a,b)=>mode==='modified-desc'?modified(b)-modified(a):mode==='size-desc'?b.size-a.size:mode==='name-asc'?a.name.localeCompare(b.name,'zh-CN'):a.relative.localeCompare(b.relative,'zh-CN'));const visible=list.slice(0,displayLimit),more=el('show-more');el('results-count').textContent=`显示 ${visible.length} / ${list.length} 个匹配文件（总计 ${DATA.files.length}）`;more.hidden=visible.length>=list.length;more.textContent=`再显示 ${Math.min(PAGE_SIZE,list.length-visible.length)} 个`;document.querySelectorAll('.metric').forEach(b=>b.classList.toggle('active',b.dataset.state===s));rows.innerHTML=visible.map(f=>{const ext=(f.extension||'文件').replace('.','').slice(0,4),canSelect=syncCandidate(f),canSafe=oneSideCandidate(f),direction=f.state==='COMPUTER_ONLY'?'to_nas':'to_computer',syncLabel=direction==='to_nas'?'同步到 NAS':'下载到电脑';return `<tr><td>${canSelect?`<input class="sync-check" type="checkbox" data-sync-select="${esc(f.relative)}" ${selectedForSync.has(f.relative)?'checked':''} aria-label="选择 ${esc(f.name)}">`:''}</td><td><div class="file-cell"><span class="file-icon">${esc(ext)}</span><div><div class="file-name">${esc(f.name)}</div><div class="file-path">${esc(displayPath(f.relative))}</div></div></div></td><td><span class="tag ${f.state}">${LABEL[f.state]}</span></td><td>${size(f.size)}</td><td>${dateText(f)}</td><td class="${f.computer?'present':'absent'}">${f.computer?'● 有':'—'}</td><td class="${f.nas?'present':'absent'}">${f.nas?'● 有':'—'}</td><td><div class="actions">${f.computer&&isWindows?openButton('computer',f.relative,'打开本地'):''}${f.nas?openButton('nas',f.relative,'打开 NAS'):''}${copyButton(f.computer?.path||f.nas?.path)}${f.state==='CONFLICT'?`<button class="btn" type="button" data-sync-one-overwrite="${esc(f.relative)}" data-sync-direction="to_nas">覆盖 NAS</button><button class="btn" type="button" data-sync-one-overwrite="${esc(f.relative)}" data-sync-direction="to_computer">覆盖本地</button>`:''}${canSafe?`<button class="btn" type="button" data-sync-one="${esc(f.relative)}" data-sync-direction="${direction}">${syncLabel}</button>`:''}</div></td></tr>`}).join('');empty.hidden=list.length>0;updateSyncPanel()}
+    function render(){const q=search.value.trim().toLowerCase(),s=state.value,t=type.value,c=category.value;let list=DATA.files.filter(f=>(!s||f.state===s)&&(!t||classify(f.extension)===t)&&(!c||f.relative.split('/')[0]===c)&&(!q||(f.relative+' '+displayPath(f.relative)+' '+f.name+' '+f.extension+' '+TYPE_LABEL[classify(f.extension)]).toLowerCase().includes(q)));const mode=sort.value;list.sort((a,b)=>mode==='modified-desc'?modified(b)-modified(a):mode==='size-desc'?b.size-a.size:mode==='name-asc'?a.name.localeCompare(b.name,'zh-CN'):a.relative.localeCompare(b.relative,'zh-CN'));const visible=list.slice(0,displayLimit),more=el('show-more');el('results-count').textContent=`显示 ${visible.length} / ${list.length} 个匹配文件（总计 ${DATA.files.length}）`;more.hidden=visible.length>=list.length;more.textContent=`再显示 ${Math.min(PAGE_SIZE,list.length-visible.length)} 个`;document.querySelectorAll('.metric').forEach(b=>b.classList.toggle('active',b.dataset.state===s));rows.innerHTML=visible.map(f=>{const ext=(f.extension||'文件').replace('.','').slice(0,4),canSelect=syncCandidate(f),canSafe=oneSideCandidate(f),direction=f.state==='COMPUTER_ONLY'?'to_nas':'to_computer',syncLabel=direction==='to_nas'?'同步到 NAS':'下载到电脑';return `<tr><td>${canSelect?`<input class="sync-check" type="checkbox" data-sync-select="${esc(f.relative)}" ${selectedForSync.has(f.relative)?'checked':''} aria-label="选择 ${esc(f.name)}">`:''}</td><td><div class="file-cell"><span class="file-icon">${esc(ext)}</span><div><div class="file-name">${esc(f.name)}</div><div class="file-path">${esc(displayPath(f.relative))}</div></div></div></td><td><span class="tag ${f.state}">${LABEL[f.state]}</span></td><td>${size(f.size)}</td><td>${dateText(f)}</td><td class="${f.computer?'present':'absent'}">${f.computer?'● 有':'—'}</td><td class="${f.nas?'present':'absent'}">${f.nas?'● 有':'—'}</td><td><div class="actions">${f.computer?openButton('computer',f.relative,'打开本地'):''}${f.nas?openButton('nas',f.relative,'打开 NAS 目录'):''}${copyButton(f.computer?.path||f.nas?.path)}${f.state==='CONFLICT'?`<button class="btn" type="button" data-sync-one-overwrite="${esc(f.relative)}" data-sync-direction="to_nas">本地覆盖 NAS</button><button class="btn" type="button" data-sync-one-overwrite="${esc(f.relative)}" data-sync-direction="to_computer">NAS 覆盖本地</button>`:''}${canSafe?`<button class="btn" type="button" data-sync-one="${esc(f.relative)}" data-sync-direction="${direction}">${syncLabel}</button>`:''}</div></td></tr>`}).join('');empty.hidden=list.length>0;updateSyncPanel()}
     function reset(){search.value='';state.value='';type.value='';category.value='';sort.value='modified-desc';displayLimit=PAGE_SIZE;render();search.focus()}
     function sourceExists(relative,direction){const item=DATA.files.find(f=>f.relative===relative);return direction==='to_nas'?!!item?.computer:!!item?.nas}
     function confirmOverwrite(direction,count,prefixes){const target=direction==='to_nas'?'NAS':'电脑本地',parts=[];if(count)parts.push(`${count} 个已选文件`);if(prefixes.length)parts.push(`文件夹：${prefixes.join('、')}`);const scope=parts.join('；')||'未选择';return window.confirm(`确认写入 ${target}？\n${scope}\n目标端同名文件将被替换。`)}
@@ -644,8 +698,8 @@
     setInterval(restoreSyncJobs,3000);
     setInterval(maintainSyncStatus,1000);
     refreshStorage();
-    if(syncSupported&&(DATA.nas_scan_mode==='cache-miss'||(DATA.files.length===0&&DATA.directories.length===0))){
-      refreshDirectories({live:true});
-    }
+    function checkCapacity(){if(syncSupported&&!document.hidden&&!refreshBusy)refreshStorage()}
+    setInterval(checkCapacity,15000);
+    document.addEventListener('visibilitychange',checkCapacity);
   </script>
 </main></body></html>

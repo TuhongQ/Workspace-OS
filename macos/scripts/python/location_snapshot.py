@@ -7,7 +7,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -112,13 +112,13 @@ def _scan_tree(
     with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
         pending = {pool.submit(_scan_dir, root, "")}
         while pending:
-            done_future = next(as_completed(pending))
-            pending.remove(done_future)
-            subdirs, sub_rels, dir_files = done_future.result()
-            directories.update(sub_rels)
-            files.update(dir_files)
-            for sd_path, sd_rel in subdirs:
-                pending.add(pool.submit(_scan_dir, sd_path, sd_rel))
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for done_future in done:
+                subdirs, sub_rels, dir_files = done_future.result()
+                directories.update(sub_rels)
+                files.update(dir_files)
+                for sd_path, sd_rel in subdirs:
+                    pending.add(pool.submit(_scan_dir, sd_path, sd_rel))
             if on_progress is not None:
                 total = len(directories) + len(files)
                 if total - last_reported >= 100 or not pending:
@@ -274,7 +274,9 @@ def build_location_snapshot(
         / "OperationsDrills"
         / "latest-operations-history-drill.json"
     )
-    return {"schema_version": "2.7", "generated_at": datetime.now(timezone.utc).isoformat(),
+    return {"schema_version": "2.8", "app_version": "2.1.2", "generated_at": datetime.now(timezone.utc).isoformat(),
+            "knowledge_path": str(paths_for(computer_root).knowledge),
+            "log_path": str(paths_for(computer_root).logs),
             "computer_root": str(computer_root), "nas_root": str(nas_root),
             "computer_storage": _storage_usage(computer_root),
             "nas_storage": (

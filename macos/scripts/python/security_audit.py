@@ -24,6 +24,8 @@ SKIP_DIRECTORIES = {
     "$recycle.bin", "#recycle", "@eadir",
 }
 SKIP_PREFIXES = {
+    "08_indexes",
+    "06_release/packages/_workspaceos_trash",
     "09_system/runtimelogs",
     "09_system/systemlog",
     "09_system/runtimelogs/workspaceos/indexes/_workspaceos_trash",

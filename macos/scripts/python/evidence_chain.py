@@ -129,7 +129,8 @@ def evidence_paths(workspace: str | Path) -> tuple[Path, Path, Path]:
 
 def default_evidence_paths(workspace: str | Path) -> tuple[str, ...]:
     root = Path(workspace).expanduser().resolve()
-    return DEFAULT_EVIDENCE_PATHS
+    prefix = paths_for(root).indexes.relative_to(root).as_posix()
+    return tuple(item.replace("09_System/RuntimeLogs/WorkspaceOS/Indexes", prefix) for item in DEFAULT_EVIDENCE_PATHS)
 
 
 def verify_evidence_chain(

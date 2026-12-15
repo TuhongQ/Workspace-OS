@@ -15,6 +15,7 @@ SKIP_DIRECTORY_NAMES = {
     ".git", ".pytest_cache", ".venv", ".vs", "__pycache__", "node_modules",
 }
 SKIP_PREFIXES = {
+    "08_indexes", "07_admin/workspaceos/logs",
     "09_system/systemlog/workspaceos",
     "09_system/runtimelogs/workspaceos",
 }

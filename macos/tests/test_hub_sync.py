@@ -189,6 +189,18 @@ class HubSyncTest(unittest.TestCase):
         cleared = hub_sync.save_hub_config(clear_token=True, config_path=self.cfg_path)
         self.assertFalse(cleared["token_configured"])
 
+    def test_hub_config_without_workspace(self) -> None:
+        import contextlib
+        import io
+        config = ["hub-config", "--config", str(self.cfg_path)]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(workspace_cli.main(config), 0)
+        self.assertIn("workspace_path", json.loads(out.getvalue()))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(workspace_cli.main(config + ["--workspace", str(self.cfg_path.parent)]), 0)
+            self.assertEqual(workspace_cli.main(config + ["--device-name", "MacBook Air"]), 0)
+        self.assertEqual(hub_sync.load_hub_config(self.cfg_path)["workspace_path"], str(self.cfg_path.parent))
+
     def test_push_locate_members_and_cli_roundtrip(self) -> None:
         server, base_url, state = _start_mock_hub()
         try:

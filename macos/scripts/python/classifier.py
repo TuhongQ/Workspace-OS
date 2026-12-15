@@ -16,6 +16,16 @@ class MockAIProvider(AIClassifierProvider):
         return {"category": "00_Inbox/ToSort", "confidence": 0.25, "reason": "Mock Provider 未作外部调用"}
 
 
+LEGACY_TARGETS = {
+    ".mp4": "03_Assets/Video", ".mov": "03_Assets/Video", ".mkv": "03_Assets/Video",
+    ".jpg": "03_Assets/Images", ".jpeg": "03_Assets/Images", ".png": "03_Assets/Images",
+    ".wav": "03_Assets/Audio", ".mp3": "03_Assets/Audio",
+    ".py": "00_Inbox/ToSort", ".js": "00_Inbox/ToSort", ".cpp": "00_Inbox/ToSort",
+    ".md": "02_Knowledge/Notes", ".pdf": "02_Knowledge/Notes",
+    ".zip": "06_Release/Packages", ".dmg": "06_Release/Installers", ".exe": "06_Release/Installers",
+}
+
+
 EXTENSION_TARGETS = {
     ".mp4": "03_Files/视频照片", ".mov": "03_Files/视频照片", ".mkv": "03_Files/视频照片",
     ".jpg": "03_Files/视频照片", ".jpeg": "03_Files/视频照片", ".png": "03_Files/视频照片",
@@ -27,12 +37,14 @@ EXTENSION_TARGETS = {
 
 
 def classify_file(path: str | Path, rules: dict[str, Any] | None = None,
-                  provider: AIClassifierProvider | None = None, privacy_mode: str = "metadata-only") -> dict[str, Any]:
+                  provider: AIClassifierProvider | None = None, privacy_mode: str = "metadata-only",
+                  *, modern: bool = False) -> dict[str, Any]:
     p = Path(path)
     stat = p.stat()
     metadata = {"name": p.name, "extension": p.suffix.lower(), "size": stat.st_size,
                 "modified_time": stat.st_mtime, "path": str(p)}
-    target = EXTENSION_TARGETS.get(p.suffix.lower(), "00_Inbox/ToSort")
+    targets = EXTENSION_TARGETS if modern else LEGACY_TARGETS
+    target = targets.get(p.suffix.lower(), "00_Inbox/ToSort")
     confidence = 0.65 if target != "00_Inbox/ToSort" else 0.2
     reasons = [f"扩展名为 {p.suffix.lower() or '无'}"]
     for rule in (rules or {}).get("rules", []):
